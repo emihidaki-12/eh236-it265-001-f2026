@@ -16,15 +16,28 @@
 - **Number of players:** 5
 - **Networking:** Godot ENet multiplayer API
 
-## 2. Game Concept
+These rules describe the intended game. See the development roadmap for implementation and testing status.
 
-YAKIN: Night Shift is a social deduction game set inside a Japanese convenience store during the night shift.
+## 2. Core Game Concept
 
-One of the customers is secretly a yokai disguised as a human. The human players must communicate, investigate, and identify the yokai before it eliminates them.
+YAKIN: Night Shift is a five-player, 2D, turn-based LAN multiplayer social deduction game set inside a Japanese convenience store.
 
-The game combines social deduction, Japanese folklore, convenience store culture, and funny supernatural events.
+The game combines:
 
-The digital prototype is based on the physical board game developed throughout the semester.
+- Social deduction.
+- Secret roles.
+- Bluffing about Today's Special.
+- Convenience store tasks and minigames.
+- Strategic movement.
+- Midnight supernatural attacks.
+- Majority voting.
+- Timed gameplay phases.
+
+The humans must prepare the convenience store for the morning shift while identifying and surviving the yokai.
+
+Movement should have a meaningful purpose beyond questioning other players. Players must travel between different areas to complete their assigned tasks.
+
+The digital prototype is based on the physical board game developed throughout the semester and draws on Japanese folklore and supernatural comedy.
 
 ## 3. Player Roles
 
@@ -34,10 +47,12 @@ The digital prototype is based on the physical board game developed throughout t
 - Knows Today's Special.
 - Can access the staff room.
 - Cannot remain inside the staff room for two consecutive rounds.
-- Breaks tied votes.
+- Can vote but cannot be voted out. Has no tie-breaking power.
 - Must survive and help identify the yokai.
 
 ### Human Customers (3 players)
+
+- Their identities remain private.
 
 - Know Today's Special.
 - Can move between connected public areas.
@@ -91,36 +106,118 @@ The game takes place inside a Japanese convenience store with seven areas:
 
 The staff room is restricted to the employee and is protected from yokai attacks.
 
-Use a connected-area movement system rather than unrestricted real-time movement.
+Use bidirectional connections between areas. The employee starts at Checkout and all four customers start at Entrance.
 
 Players select a connected area and their character moves to that location.
 
 The exact room connections should be defined in a reusable data structure and can be adjusted during development.
 
-## 6. Turn-Based Gameplay
-
-### Game Setup
+## 6. Game Setup
 
 1. One player hosts a LAN game.
 2. Four additional players join using the host's IP address.
 3. The host starts the match.
 4. The host randomly assigns player roles.
 5. Today's Special is privately distributed to human players.
-6. The turn order is established.
+6. The host randomizes the turn order and privately assigns tasks.
+7. Each player reviews their private role and objective. Begin Round 1 when all five are ready.
 
-### Player Turns
+## 7. Store Readiness and Tasks
 
-During their turn, a player can:
+Introduce a shared Store Readiness progress system.
 
-1. Move to one connected area.
-2. Select another player in the same area.
-3. Ask a question about Today's Special.
-4. Receive an answer.
-5. End their turn.
+- Each human receives three randomly assigned tasks.
+- There are initially 12 required tasks across the four humans.
+- Tasks are assigned to specific rooms.
+- Players must physically occupy the correct room to complete a task.
+- Customers cannot receive Staff Room tasks.
+- Each completed human task contributes toward Store Readiness.
+- Store Readiness is publicly visible.
+- Individual task assignments remain private.
+- Completed tasks cannot be repeated to generate additional progress.
+- The yokai receives a fake task list and can interact with the same minigames.
+- Yokai tasks do not contribute toward Store Readiness.
+- Do not publicly identify which player's task increased Store Readiness.
 
-Movement and question interactions must be validated by the host.
+Reaching 100% Store Readiness is an additional human victory condition.
 
-Players who have been eliminated cannot take active turns.
+Task quantities and difficulty should be configurable for future balancing.
+
+## 8. Room-Specific Tasks
+
+Plan the following convenience store minigames:
+
+### Checkout — Scan Products
+Match products to their correct prices or scan the correct products.
+
+### Snack Aisles — Restock Shelves
+Sort snacks and food products into their correct categories.
+
+### Drinks Section — Organize Drinks
+Sort beverages by category or color.
+
+### Storage Room — Inventory Check
+Count products inside delivery boxes and submit the correct quantity.
+
+### Restroom — Cleaning Duty
+Click dirty spots to clean them.
+
+### Entrance — Collect Shopping Baskets
+Collect and return misplaced shopping baskets.
+
+### Staff Room — Security Inspection
+Complete a simple security inspection or shift report.
+
+This task is exclusive to the employee.
+
+Initially implement simple functional task interactions before developing detailed minigames and artwork.
+
+Tasks must not reveal Today's Special to the yokai.
+
+## 9. Revised Turn Structure
+
+Each living player's turn follows these phases:
+
+1. Movement.
+2. Store task interaction, if an unfinished assigned task is available in the current room.
+3. Mandatory questioning, if another living player occupies the same room.
+4. End Turn.
+
+Players can move to one connected area or stay in their current location.
+
+Movement is locked after entering the task or questioning phase.
+
+If an eligible player is nearby, questioning is mandatory.
+
+The active player cannot intentionally skip a required question.
+
+If nobody is nearby, the questioning phase is skipped automatically.
+
+If no assigned task is available in the current room, the task phase is skipped automatically.
+
+A failed or timed-out task remains incomplete but does not prevent the game from progressing.
+
+End Turn is automatic once all applicable phases finish or time out. Never require a final click or allow a click to bypass a phase.
+
+Preserve the existing Staff Room access and consecutive-round restrictions.
+
+## 10. Mandatory Question System
+
+The host draws one random card per required interaction. Keep a synchronized, scrollable match history with the round, both usernames, question and answer or No Response. Never add private role or food data to history.
+
+Accept custom answers of 1–150 characters. Reject blank or whitespace-only answers. Lock movement and turn advancement while waiting for an answer.
+
+- The active player must question another living player in the same room when possible.
+- The selected player must answer within the response timer.
+- Both humans and the yokai participate.
+- Answers remain public.
+- Players should avoid directly naming Today's Special.
+- Answers must not be automatically judged as truthful or false.
+- Incorrect or suspicious answers are part of social deduction.
+- If a response times out, record a public No Response message.
+- Continue the turn after the response or timeout.
+
+Questioning should provide meaningful evidence for voting.
 
 ### Question Examples
 
@@ -133,37 +230,23 @@ Players who have been eliminated cannot take active turns.
 - What would you drink with it?
 - Is it crunchy or soft?
 
-Players should be able to submit their own text answers so the social deduction aspect remains meaningful.
+## 11. Midnight Blackout and Voting
 
-Do not automatically reveal whether an answer is correct.
+After all living players complete their turns, begin the Midnight Blackout.
 
-## 7. Shift Events
+The blackout consists of the following phases:
 
-Shift events introduce additional challenges during the game.
+1. Private PASS or HAUNT submissions.
+2. Group discussion.
+3. Private majority voting.
+4. Voting resolution.
+5. Pending haunt resolution, if the game has not already ended.
+6. Victory condition evaluation.
+7. Next round, if neither team has won.
 
-Examples:
+Darken the store and pause normal turn controls. Each living human must privately submit PASS. The yokai may pass voluntarily or haunt one other living human in the same room, except in the protected Staff Room. After a successful haunt, the yokai must pass during the next blackout. Show eligibility and cooldown only to the yokai. The host validates every choice and never publishes actions, submission order or the attacker's identity during play.
 
-- **Speed Checkout:** Answer a question within three seconds.
-- **Yes or No Only:** Players can only answer with yes or no.
-- **Security Camera:** A private yes-or-no interaction.
-
-Shift events are secondary features. Implement them only after the core gameplay loop is functional.
-
-## 8. Midnight Blackout
-
-After the active players complete their turns, the game enters a midnight blackout phase.
-
-- The store becomes dark.
-- All surviving players privately submit an action.
-- Human players submit PASS.
-- The yokai can submit PASS or HAUNT.
-- A haunt target must be an eligible player in the same area.
-- The yokai cannot haunt during consecutive blackouts.
-- Players inside the staff room cannot be haunted.
-- The host privately validates and resolves all actions.
-- The yokai's identity must not be publicly revealed.
-
-The result of the blackout is announced to all players.
+The yokai's selected haunt target must remain private until the haunt is resolved.
 
 ### Funny Elimination Events
 
@@ -171,44 +254,182 @@ Eliminated characters can be transformed into convenience store items or superna
 
 Examples:
 
-- **Cursed Onigiri:** Congrats! You're Today's Special!
+- **Cursed Onigiri:** Congratulations! You're Today's Special!
 - **Ramen Possession:** Your soul is trapped in instant noodles!
 - **Haunted Receipt:** Your existence has been refunded!
 
 These events should contribute to the humorous supernatural atmosphere of the game.
 
-## 9. Voting
+For a successful haunt, announce the eliminated username and a randomly selected event. If nobody was eliminated, announce “The lights are back on... Everyone survived!” Keep voting results separate from haunt results.
 
-After the blackout phase, surviving players can discuss suspicious behavior.
+## 12. Majority Voting Rules
 
-Each surviving player can vote for a suspected yokai.
+All living players, including the yokai and employee, may vote.
 
-- Votes are submitted privately.
-- The host collects and validates votes.
-- The player with the most votes is eliminated.
-- The employee breaks tied votes between the leading suspects.
-- Eliminated players cannot vote.
+Eliminated players cannot vote.
 
-After voting, the host checks the win conditions.
+Players may vote for another living, non-employee player or select SKIP.
 
-If neither side has won, another round begins.
+Players cannot vote for themselves.
 
-## 10. Win Conditions
+The employee cannot be voted out because their human identity is public.
 
-### Human Victory
+A player is eliminated only if they receive a strict majority of all living players' votes.
 
-The humans win when the yokai is eliminated.
+Use the following formula:
 
-### Yokai Victory
+`required_votes = floor(living_player_count / 2) + 1`
 
-The yokai wins when:
+Examples:
 
-- The employee is eliminated, or
-- Only one human remains.
+- Five living players: three votes required.
+- Four living players: three votes required.
+- Three living players: two votes required.
 
-Display a game-over screen announcing the winning side and revealing the player roles.
+SKIP votes and timed-out votes do not reduce the majority requirement.
 
-## 11. Multiplayer Architecture
+If no candidate receives a strict majority, nobody is eliminated through voting.
+
+Do not use the employee as a tie-breaker under the revised rules.
+
+Votes must remain private until voting ends.
+
+Publish final vote totals and the elimination result without linking voters to their ballots.
+
+If the yokai is voted out, humans win immediately and the pending haunt is canceled.
+
+If a human is voted out, evaluate victory conditions before resolving the pending haunt.
+
+If the pending haunt target has already been eliminated through voting, cancel that haunt without selecting a replacement target.
+
+Only a successfully resolved haunt activates the consecutive-blackout cooldown.
+
+## 13. Synchronized Gameplay Timers
+
+Introduce a reusable, host-authoritative timer system.
+
+Initial configurable durations:
+
+| Phase | Duration |
+|---|---:|
+| Movement | 15 seconds |
+| Store task | 20 seconds |
+| Question target selection | 10 seconds |
+| Question response | 15 seconds |
+| Midnight PASS or HAUNT | 15 seconds |
+| Group discussion | 30 seconds |
+| Voting | 20 seconds |
+| Results announcement | 5 seconds |
+
+Timer expiration behavior:
+
+- Movement: stay in the current room. If the Staff Room restriction requires movement, automatically move the employee to a valid connected room.
+- Store task: leave the task incomplete.
+- Question selection: randomly select an eligible nearby player.
+- Question response: record No Response.
+- Blackout: automatically submit PASS.
+- Discussion: automatically begin voting.
+- Voting: automatically submit SKIP.
+- Results: automatically advance to the next phase.
+
+Automatically end the active player's turn once all required phases are completed or timed out, so the game cannot become stuck waiting for End Turn.
+
+All clients must display synchronized countdowns.
+
+The host controls timer expiration and phase transitions. A hidden task list or fake task must never be included in public timer updates.
+
+Reject late submissions and duplicate requests.
+
+Advance phases early when all required participants finish, except for discussion and result announcements, which should retain their configured duration.
+
+Timers must reset when starting a new game, disconnecting, or returning to the lobby.
+
+The timer interface should become visually more noticeable during the final five seconds.
+
+## 14. Funny Participation Penalties
+
+Introduce optional humorous public messages for inactivity or timeouts.
+
+Examples:
+
+- Question timeout: Suspicious silence...
+- Task timeout: Employee of the month? Definitely not.
+- Movement timeout: Caught daydreaming!
+- Voting timeout: Too busy eating onigiri to vote.
+
+These messages must not automatically reveal someone's role or classify them as the yokai.
+
+Do not eliminate players or remove Store Readiness progress as punishment for timeouts.
+
+## 15. Eliminated Players and Ghost Tasks
+
+Eliminated players remain connected as spectators.
+
+Eliminated humans should eventually be allowed to complete their remaining assigned tasks as ghosts.
+
+Ghost players:
+
+- Cannot question living players.
+- Cannot answer questions.
+- Cannot vote.
+- Cannot submit blackout actions.
+- Cannot reveal private information to living players.
+- Do not participate in normal living-player turn rotation.
+- Cannot block living-player phase progression.
+
+Ghost task movement and completion must be handled separately from the living-player turn system.
+
+Ghost task activity must not reveal private information or interfere with living-player movement.
+
+Until ghost tasks are implemented, unfinished tasks belonging to eliminated humans must be reassigned to surviving humans so that Store Readiness victory remains achievable.
+
+## 16. Victory Conditions
+
+Humans win if either:
+
+- The yokai is successfully voted out.
+- Store Readiness reaches 100%.
+
+The yokai wins if either:
+
+- The employee is eliminated.
+- Only one living human remains.
+
+Evaluate victory conditions immediately after any event that can trigger them.
+
+Stop normal gameplay when a victory condition is reached.
+
+Cancel pending timers, questions, votes, and haunt actions.
+
+Display a synchronized victory screen showing:
+
+- Winning team.
+- Reason for victory.
+- Player roles.
+- Today's Special.
+- Number of rounds completed.
+- Final Store Readiness.
+- Return to Lobby option.
+
+Private roles and Today's Special may only be revealed publicly after the game has ended.
+
+## 17. Shift Events
+
+Introduce Shift Event cards only after the core gameplay loop is functional.
+
+Possible events include:
+
+- Speed Checkout — answer within three seconds.
+- Yes or No Only — restrict answers to yes or no.
+- One-Word Answers.
+- Rush Hour.
+- Haunted Register.
+- Cleaning Inspection.
+- Security Camera — a private yes-or-no interaction.
+
+These events should introduce variety without exposing secret roles or preventing normal game progression.
+
+## 18. Multiplayer Architecture
 
 Use Godot's built-in ENet multiplayer API.
 
@@ -231,7 +452,9 @@ The host maintains the authoritative game state, including:
 - Player locations
 - Turn order
 - Current game phase
-- Blackout actions
+- Phase deadlines, questions and interaction history
+- Private task assignments, completion records and Store Readiness
+- Blackout actions, pending haunt and cooldown
 - Votes
 - Eliminations
 - Win conditions
@@ -242,13 +465,13 @@ The host validates requests before updating the game state.
 
 Only synchronize information that each client is allowed to receive.
 
-Never broadcast secret roles, private votes, private blackout actions, or Today's Special to unauthorized clients.
+Keep ballots, blackout submissions and individual task assignments private. During play, send secret roles and Today's Special only to authorized players. Reveal the full role list and food publicly only on the synchronized game-over screen.
 
 For this prototype, the host is trusted. Do not attempt to implement advanced anti-cheat systems.
 
 Handle connection failures and disconnections gracefully.
 
-## 12. Proposed Project Structure
+## 19. Proposed Project Structure
 
 ```text
 yakin-night-shift/
@@ -290,7 +513,7 @@ Suggested systems:
 
 Avoid unnecessary complexity or excessive abstraction.
 
-## 13. Visual Design
+## 20. Visual Design
 
 The game should have a cute, cozy Japanese convenience store aesthetic with a slightly spooky atmosphere.
 
@@ -320,47 +543,93 @@ The user interface should clearly communicate:
 - Current location
 - Game phase
 - Remaining players
+- Synchronized countdown and final five-second warning
+- Shared Store Readiness and the local player's private tasks
 
-## 14. Development Milestones
+## 21. Development Roadmap
+
+Update the development roadmap to the following:
 
 ### Milestone 1 — Main Menu and LAN Lobby
+Completed and manually tested.
 
-- Main menu
-- Host Game button
-- Join Game button
-- Exit button
-- Username input
-- Host IP address input
-- ENet networking
-- Connected player list
-- Five-player lobby limit
-- Host-only Start Game button
-- Connection error messages
-- Disconnect and return-to-menu functionality
-
-### Milestone 2 — Game Setup
-
-- Transition from lobby to game scene
-- Assign player roles
-- Privately distribute Today's Special
-- Establish turn order
-- Display player information
+### Milestone 2 — Game Setup and Private Roles
+Completed and manually tested.
 
 ### Milestone 3 — Board and Movement
-
-- Create convenience store map
-- Create connected areas
-- Display character tokens
-- Implement turn-based movement
-- Restrict staff room access
-- Validate movement on the host
+Completed and manually tested.
 
 ### Milestone 4 — Question System
+Completed and manually tested. Mandatory questioning will be added later.
 
-- Select nearby players
-- Display question cards
-- Submit text answers
-- Synchronize public interactions
-- End player turns
+### Milestone 5 — Midnight Blackout
+Implemented. Core elimination and spectator functionality manually tested. Some additional edge cases still require verification.
 
-### Milestone 5 — Midnight
+### Milestone 6 — Voting and Victory Conditions
+- Add discussion and majority voting phases.
+- Integrate voting into Midnight Blackout.
+- Resolve voting before pending haunt actions.
+- Implement immediate voting and elimination victory checks. Add the readiness trigger in Milestone 8.
+- Implement synchronized game-over screens.
+- Implement return-to-lobby functionality.
+
+### Milestone 7 — Timers and Mandatory Questioning
+- Implement reusable host-authoritative timers.
+- Synchronize countdowns across clients.
+- Implement automatic timeout behavior.
+- Make questioning mandatory when possible.
+- Prevent inactive players from blocking game progression.
+
+### Milestone 8 — Tasks and Store Readiness
+- Assign private task lists.
+- Implement room-specific task interactions.
+- Implement fake yokai tasks.
+- Implement shared Store Readiness.
+- Implement task-based human victory.
+- Handle unfinished tasks after human elimination.
+
+### Milestone 9 — Interactive Task Minigames
+- Implement room-specific minigames.
+- Improve task feedback.
+- Implement ghost task participation.
+
+### Milestone 10 — Shift Events and Funny Penalties
+- Implement randomized Shift Events.
+- Implement humorous timeout messages.
+- Balance gameplay duration and difficulty.
+
+### Milestone 11 — Artwork, Sound, and Animations
+- Improve the convenience store map.
+- Add cute pixel-art characters.
+- Add food and ghost tokens.
+- Add illustrated question cards.
+- Improve the interaction history interface.
+- Add supernatural elimination animations.
+- Add background music and sound effects.
+- Improve menus and victory screens.
+
+### Milestone 12 — Final Testing and Showcase
+- Complete multiplayer regression testing.
+- Test complete matches.
+- Balance timers, tasks, and victory conditions.
+- Verify LAN connectivity across separate computers.
+- Fix remaining bugs.
+- Prepare the recorded project showcase.
+
+## 22. Development Requirements
+
+Preserve the existing Godot 4.8 project and ENet LAN multiplayer architecture.
+
+All authoritative game logic must remain on the host.
+
+Keep private information separate from public multiplayer state.
+
+Keep scripts modular, readable, and beginner-friendly.
+
+Do not modify any other IT265 coursework.
+
+Do not implement multiple milestones simultaneously without approval.
+
+Perform regression testing after each milestone.
+
+Do not automatically commit or push changes.
