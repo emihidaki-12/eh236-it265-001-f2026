@@ -12,6 +12,11 @@ var questions = preload("res://scripts/managers/questions.gd").new()
 var locations := {}
 var turn := 0
 var moved := false
+var blackout := false
+var result := ""
+# Local acknowledgement and private cooldown for the UI.
+var submitted := false
+var cooldown := false
 
 
 func spawn(order: Array, employee: int) -> void:

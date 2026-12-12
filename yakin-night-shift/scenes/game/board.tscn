@@ -15,6 +15,25 @@ custom_minimum_size = Vector2(756, 546)
 layout_mode = 2
 script = ExtResource("2")
 
+[node name="Dark" type="ColorRect" parent="Map/Store"]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.05, 0.015, 0.14, 0.81)
+
+[node name="Announcement" type="Label" parent="Map/Store/Dark"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+horizontal_alignment = 1
+vertical_alignment = 1
+theme_override_colors/font_color = Color(1, 0.74, 0.86, 1)
+theme_override_font_sizes/font_size = 38
+text = "MIDNIGHT BLACKOUT"
+
 [node name="History" type="RichTextLabel" parent="Map"]
 layout_mode = 2
 custom_minimum_size = Vector2(0, 86)
@@ -86,6 +105,28 @@ max_length = 150
 layout_mode = 2
 text = "Submit Answer"
 disabled = true
+
+[node name="Night" type="VBoxContainer" parent="Panel"]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Note" type="Label" parent="Panel/Night"]
+layout_mode = 2
+autowrap_mode = 2
+
+[node name="Targets" type="OptionButton" parent="Panel/Night"]
+layout_mode = 2
+fit_to_longest_item = false
+clip_text = true
+
+[node name="Haunt" type="Button" parent="Panel/Night"]
+layout_mode = 2
+text = "HAUNT"
+
+[node name="Pass" type="Button" parent="Panel/Night"]
+layout_mode = 2
+text = "PASS"
 
 [node name="End" type="Button" parent="Panel"]
 layout_mode = 2

@@ -57,7 +57,7 @@ func _draw() -> void:
 		var slot := 0
 		for i in order.size():
 			var id: int = order[i]
-			if positions[id] == room:
+			if positions.get(id) == room:
 				_token(rect.position + Vector2(21, 49 + slot * 27), id, i)
 				slot += 1
 

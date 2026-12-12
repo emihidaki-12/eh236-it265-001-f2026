@@ -27,6 +27,7 @@ func run() -> void:
 		menu.get_node("%Username").text = "Guest" + str(i)
 		menu.get_node("%Host" if i == 0 else "%Join").pressed.emit()
 	host = menus[0].network
+	host.meeting.durations = {"discussion": 60, "voting": 60, "results": 60}
 	await create_timer(1.0).timeout
 	if host.players.size() != 5:
 		push_error("Could not form lobby")
@@ -112,6 +113,10 @@ func run() -> void:
 				check(not net.card.has("special"), "Food leaked")
 		asker.end_turn()
 		await create_timer(0.15).timeout
+		if host.board.blackout:
+			for session in menus:
+				session.network.submit_blackout()
+			await create_timer(0.55).timeout
 		check(host.board.turn == serial + 1, "Turn stalled")
 	print("Checked five interactions including human and yokai responses")
 	for menu in menus:

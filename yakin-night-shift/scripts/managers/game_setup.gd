@@ -6,6 +6,7 @@ const FOODS := [
 	"Dango", "Egg sandwich", "Fried chicken", "Strawberry mochi"
 ]
 
+var blackout = preload("res://scripts/managers/blackout.gd").new()
 var roles := {}
 var special: String
 var employee: int

@@ -24,7 +24,12 @@ var peer: ENetMultiplayerPeer
 var timeout := Timer.new()
 
 
+var meeting = preload("res://scripts/networking/meeting.gd").new()
+
+
 func _ready() -> void:
+	meeting.name = "Meeting"
+	add_child(meeting)
 	add_child(timeout)
 	timeout.one_shot = true
 	timeout.timeout.connect(_connection_failed)
@@ -90,7 +95,7 @@ func _player_left(id: int) -> void:
 
 
 func _return_to_lobby() -> void:
-	var interrupted := not card.is_empty()
+	var interrupted: bool = not card.is_empty() and meeting.phase != "over"
 	_clear_game()
 	roster_changed.emit()
 	if interrupted:
@@ -98,6 +103,7 @@ func _return_to_lobby() -> void:
 
 
 func _clear_game() -> void:
+	meeting.reset()
 	board = null
 	setup = null
 	card = {}
@@ -219,7 +225,7 @@ func _request_action(shift: int, serial: int, ending: bool, room: String) -> voi
 
 
 func active_id() -> int:
-	return turn_order[board.turn % CAPACITY]
+	return 0 if board.blackout else turn_order[board.turn % CAPACITY]
 
 
 func _apply_action(id: int, shift: int, serial: int, ending: bool, room: String) -> void:
@@ -227,12 +233,16 @@ func _apply_action(id: int, shift: int, serial: int, ending: bool, room: String)
 		return
 	if serial != board.turn or id != active_id() or ready_count != CAPACITY:
 		return
-	if board.questions.target != 0:
+	if board.blackout or board.questions.target != 0:
 		return
 	if ending:
 		if board.must_leave(id):
 			return
-		board.turn += 1
+		var next := _next_living(board.turn + 1)
+		if next >= board.round_number(CAPACITY) * CAPACITY:
+			_lights_out.rpc()
+			return
+		board.turn = next
 		board.moved = false
 	else:
 		if room not in board.destinations(id, employee_id):
@@ -302,7 +312,7 @@ func _answer(shift: int, serial: int, text: String) -> void:
 func _try_answer(sender: int, shift: int, serial: int, text: String) -> void:
 	if board == null or shift != shift_id or serial != board.turn:
 		return
-	if sender != board.questions.target or not board.questions.valid_answer(text):
+	if board.blackout or sender != board.questions.target or not board.questions.valid_answer(text):
 		return
 	# Player text is public. Keep each entry on its own lines.
 	_record_answer.rpc(text.strip_edges().replace("\n", " ").replace("\r", " "))
@@ -313,4 +323,70 @@ func _record_answer(text: String) -> void:
 	# Reliable ordered delivery lets each peer append just the new answer.
 	var questions = board.questions
 	questions.complete(board.round_number(CAPACITY), players[active_id()], players[questions.target], text)
+	game_changed.emit()
+
+
+# Keep original seat numbers so token colors and round numbering stay stable.
+func _next_living(serial: int) -> int:
+	while not board.locations.has(turn_order[serial % CAPACITY]):
+		serial += 1
+	return serial
+
+
+@rpc("authority", "call_local", "reliable")
+func _lights_out() -> void:
+	board.blackout = true
+	board.submitted = false
+	game_changed.emit()
+
+
+func submit_blackout(target := 0) -> void:
+	if meeting.phase != "" or board == null or not board.blackout:
+		return
+	if multiplayer.is_server():
+		_accept_choice(SERVER, shift_id, board.turn, target)
+	else:
+		_send_choice.rpc_id(SERVER, shift_id, board.turn, target)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _send_choice(shift: int, serial: int, target: int) -> void:
+	if multiplayer.is_server():
+		_accept_choice(multiplayer.get_remote_sender_id(), shift, serial, target)
+
+
+func _accept_choice(id: int, shift: int, serial: int, target: int) -> void:
+	if meeting.phase != "" or board == null or not board.blackout or shift != shift_id or serial != board.turn:
+		return
+	var night := board.round_number(CAPACITY)
+	var actions = setup.blackout
+	if not actions.accept(id, target, setup.roles, board.locations, night):
+		return
+	# Acknowledge only to the sender. No public counter or submission list.
+	if id == SERVER:
+		_choice_saved(target != 0)
+	else:
+		_choice_saved.rpc_id(id, target != 0)
+	if actions.choices.size() != board.locations.size():
+		return
+	meeting.start_discussion()
+
+
+@rpc("authority", "call_remote", "reliable")
+func _choice_saved(_haunted: bool) -> void:
+	board.submitted = true
+	game_changed.emit()
+
+
+func resume_round(next_round: int) -> void:
+	if multiplayer.is_server() and meeting.phase == "results":
+		_lights_on.rpc(_next_living(next_round))
+
+
+@rpc("authority", "call_local", "reliable")
+func _lights_on(serial: int) -> void:
+	meeting.phase = ""
+	board.blackout = false
+	board.moved = false
+	board.turn = serial
 	game_changed.emit()

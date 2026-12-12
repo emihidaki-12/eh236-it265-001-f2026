@@ -27,6 +27,7 @@ func run() -> void:
 		menu.get_node("%Username").text = "Guest" + str(i)
 		menu.get_node("%Host" if i == 0 else "%Join").pressed.emit()
 	host = menus[0].network
+	host.meeting.durations = {"discussion": 60, "voting": 60, "results": 60}
 	await create_timer(1.0).timeout
 	if host.players.size() != 5:
 		push_error("Could not form lobby")
@@ -88,6 +89,10 @@ func run() -> void:
 		verify_all(serial)
 		menu.board_view.get_node("Panel/End").pressed.emit()
 		await create_timer(0.12).timeout
+		if host.board.blackout:
+			for session in menus:
+				session.network.submit_blackout()
+			await create_timer(0.55).timeout
 		verify_all(serial + 1)
 	print("Checked 10 turns, rounds 1-3, Staff Room, movement and private state")
 	menus[3].board_view.get_node("Panel/Leave").pressed.emit()
