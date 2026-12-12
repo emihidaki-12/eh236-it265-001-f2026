@@ -1,4 +1,4 @@
-﻿extends Node
+extends Node
 
 signal status_changed(message: String)
 signal roster_changed
@@ -8,7 +8,15 @@ const CAPACITY := 5
 const SERVER := 1
 
 var players: Dictionary = {}
-var started := false
+signal game_changed
+
+const GameSetup = preload("res://scripts/managers/game_setup.gd")
+var setup: GameSetup  # Host only
+var shift_id := 0
+var card := {}
+var turn_order: Array = []
+var employee_id := 0
+var ready_count := 0
 var username := ""
 var peer: ENetMultiplayerPeer
 var timeout := Timer.new()
@@ -75,29 +83,88 @@ func _register(nickname: String) -> void:
 
 func _player_left(id: int) -> void:
 	if peer != null and multiplayer.is_server() and players.erase(id):
-		started = false
-		_publish()
+		_return_to_lobby()
+		_sync_lobby.rpc(players)
 
 
-func start_game() -> void:
-	if peer != null and multiplayer.is_server() and players.size() == CAPACITY and not started:
-		started = true
-		_publish()
+func _return_to_lobby() -> void:
+	var interrupted := not card.is_empty()
+	_clear_game()
+	roster_changed.emit()
+	if interrupted:
+		status_changed.emit("A player left. Fill the lobby to start a new shift.")
+
+
+func _clear_game() -> void:
+	setup = null
+	card = {}
+	turn_order = []
+	employee_id = 0
+	ready_count = 0
 
 
 func _publish() -> void:
-	_sync_lobby.rpc(players, started)
+	_sync_lobby.rpc(players)
 	roster_changed.emit()
 
 
 @rpc("authority", "call_remote", "reliable")
-func _sync_lobby(roster: Dictionary, confirmed: bool) -> void:
+func _sync_lobby(roster: Dictionary) -> void:
 	if not roster.has(multiplayer.get_unique_id()):
 		return
 	timeout.stop()
 	players = roster
-	started = confirmed
-	roster_changed.emit()
+	_return_to_lobby()
+
+
+func start_game() -> void:
+	if peer == null or not multiplayer.is_server() or players.size() != CAPACITY or setup != null:
+		return
+	shift_id += 1
+	setup = GameSetup.new(players.keys())
+	# Only the employee ID and turn order are shared. Deliver each card directly.
+	for id in players:
+		if id != SERVER:
+			_receive_card.rpc_id(id, shift_id, setup.employee, setup.order, setup.card_for(id))
+	_receive_card(shift_id, setup.employee, setup.order, setup.card_for(SERVER))
+
+
+@rpc("authority", "call_remote", "reliable")
+func _receive_card(shift: int, employee: int, order: Array, private_card: Dictionary) -> void:
+	shift_id = shift
+	employee_id = employee
+	turn_order = order
+	card = private_card
+	game_changed.emit()
+
+
+func mark_ready() -> void:
+	if card.is_empty():
+		return
+	if multiplayer.is_server():
+		_record_ready(SERVER, shift_id)
+	else:
+		_request_ready.rpc_id(SERVER, shift_id)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_ready(shift: int) -> void:
+	if multiplayer.is_server():
+		_record_ready(multiplayer.get_remote_sender_id(), shift)
+
+
+func _record_ready(id: int, shift: int) -> void:
+	# Ignore repeated clicks and delayed requests from an interrupted shift.
+	if setup == null or shift != shift_id or not players.has(id) or setup.ready_players.has(id):
+		return
+	setup.ready_players[id] = true
+	_sync_ready.rpc(setup.ready_players.size())
+
+
+@rpc("authority", "call_local", "reliable")
+func _sync_ready(count: int) -> void:
+	ready_count = count
+	game_changed.emit()
 
 
 func _connection_failed() -> void:
@@ -115,6 +182,6 @@ func leave(message := "Disconnected.") -> void:
 		peer.close()
 		peer = null
 	players.clear()
-	started = false
+	_clear_game()
 	roster_changed.emit()
 	status_changed.emit(message)

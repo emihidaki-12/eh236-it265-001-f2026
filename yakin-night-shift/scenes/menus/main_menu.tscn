@@ -1,7 +1,9 @@
-﻿[gd_scene format=3]
+[gd_scene format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/main_menu.gd" id="1_ui"]
 [ext_resource type="Script" path="res://scripts/networking/network_manager.gd" id="2_net"]
+
+[ext_resource type="PackedScene" path="res://scenes/game/game.tscn" id="3_game"]
 
 [node name="MainMenu" type="ColorRect"]
 anchors_preset = 15
@@ -108,6 +110,11 @@ unique_name_in_owner = true
 visible = false
 layout_mode = 2
 text = "Start Game"
+
+[node name="Game" parent="Center/Card/Content" instance=ExtResource("3_game")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
 
 [node name="Leave" type="Button" parent="Center/Card/Content"]
 unique_name_in_owner = true

@@ -1,4 +1,4 @@
-﻿extends ColorRect
+extends ColorRect
 
 const NetworkManager = preload("res://scripts/networking/network_manager.gd")
 @onready var network: NetworkManager = $NetworkManager
@@ -6,7 +6,7 @@ const NetworkManager = preload("res://scripts/networking/network_manager.gd")
 
 func _ready() -> void:
 	$Center/Card.add_theme_stylebox_override("panel", _box("412953", 26))
-	for button in [%Host, %Join, %Start, %Leave, %Exit]:
+	for button in [%Host, %Join, %Start, %Leave, %Exit, %Game.get_node("Ready")]:
 		button.add_theme_stylebox_override("normal", _box("ffbad6", 10))
 		button.add_theme_stylebox_override("hover", _box("ffe0ee", 10))
 		button.add_theme_stylebox_override("pressed", _box("d99cce", 10))
@@ -20,6 +20,8 @@ func _ready() -> void:
 	%Exit.pressed.connect(get_tree().quit)
 	%Start.pressed.connect(network.start_game)
 	%Leave.pressed.connect(network.leave)
+	%Game.get_node("Ready").pressed.connect(_on_ready_pressed)
+	network.game_changed.connect(_refresh_game)
 	network.roster_changed.connect(_refresh)
 	network.status_changed.connect(%Status.set_text)
 	%Username.grab_focus()
@@ -38,12 +40,13 @@ func _connect_lobby(hosting: bool) -> void:
 
 
 func _refresh() -> void:
+	%Game.clear_game()
 	var count := network.players.size()
 	%Menu.visible = network.peer == null
 	%Lobby.visible = count > 0
 	%Leave.visible = not %Menu.visible
 	%Leave.text = "Cancel" if count == 0 else "Disconnect"
-	%Start.visible = count == network.CAPACITY and multiplayer.is_server() and not network.started
+	%Start.visible = count == network.CAPACITY and multiplayer.is_server()
 	if count == 0:
 		if %Menu.visible:
 			%Username.grab_focus()
@@ -61,10 +64,25 @@ func _refresh() -> void:
 	while rows.size() < network.CAPACITY:
 		rows.append("—   Open slot")
 	%Roster.text = "\n".join(rows)
-	if network.started:
-		%Status.text = "Start confirmed! Game setup arrives in Milestone 2."
-	elif count == network.CAPACITY:
+	if count == network.CAPACITY:
 		%Status.text = "Everyone is here!" if multiplayer.is_server() else "Waiting for the host to start."
 	else:
 		var state := "Hosting" if multiplayer.is_server() else "Connected"
 		%Status.text = state + "   /   Waiting for five players..."
+
+
+func _on_ready_pressed() -> void:
+	%Game.get_node("Ready").disabled = true
+	network.mark_ready()
+
+
+func _refresh_game() -> void:
+	# Swap the lobby for the game scene while keeping the same ENet connection.
+	if not %Game.visible:
+		%Lobby.hide()
+		%Game.reveal(network.card, network.players[network.employee_id])
+	if network.ready_count == network.CAPACITY:
+		%Game.show_round(network.players, network.turn_order, network.employee_id, multiplayer.get_unique_id())
+		%Status.text = "Shift started   /   Keep your role private"
+	else:
+		%Status.text = "Ready   %d / %d" % [network.ready_count, network.CAPACITY]
