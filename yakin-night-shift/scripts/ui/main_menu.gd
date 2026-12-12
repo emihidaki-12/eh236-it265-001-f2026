@@ -4,9 +4,15 @@ const NetworkManager = preload("res://scripts/networking/network_manager.gd")
 @onready var network: NetworkManager = $NetworkManager
 
 
+var board_view = preload("res://scenes/game/board.tscn").instantiate()
+
+
 func _ready() -> void:
+	$Center.add_child(board_view)
+	board_view.hide()
+	board_view.bind(network)
 	$Center/Card.add_theme_stylebox_override("panel", _box("412953", 26))
-	for button in [%Host, %Join, %Start, %Leave, %Exit, %Game.get_node("Ready")]:
+	for button in [%Host, %Join, %Start, %Leave, %Exit, %Game.get_node("Ready"), board_view.get_node("Panel/End"), board_view.get_node("Panel/Leave")]:
 		button.add_theme_stylebox_override("normal", _box("ffbad6", 10))
 		button.add_theme_stylebox_override("hover", _box("ffe0ee", 10))
 		button.add_theme_stylebox_override("pressed", _box("d99cce", 10))
@@ -40,6 +46,8 @@ func _connect_lobby(hosting: bool) -> void:
 
 
 func _refresh() -> void:
+	board_view.clear_board()
+	$Center/Card.show()
 	%Game.clear_game()
 	var count := network.players.size()
 	%Menu.visible = network.peer == null
@@ -81,8 +89,9 @@ func _refresh_game() -> void:
 	if not %Game.visible:
 		%Lobby.hide()
 		%Game.reveal(network.card, network.players[network.employee_id])
-	if network.ready_count == network.CAPACITY:
-		%Game.show_round(network.players, network.turn_order, network.employee_id, multiplayer.get_unique_id())
-		%Status.text = "Shift started   /   Keep your role private"
+	if network.board != null:
+		$Center/Card.hide()
+		board_view.show()
+		board_view.refresh(network)
 	else:
 		%Status.text = "Ready   %d / %d" % [network.ready_count, network.CAPACITY]

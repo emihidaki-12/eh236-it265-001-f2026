@@ -1,0 +1,61 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/board.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/ui/store_map.gd" id="2"]
+
+[node name="Board" type="HBoxContainer"]
+theme_override_constants/separation = 18
+script = ExtResource("1")
+
+[node name="Store" type="Control" parent="."]
+custom_minimum_size = Vector2(756, 546)
+layout_mode = 2
+script = ExtResource("2")
+
+[node name="Panel" type="VBoxContainer" parent="."]
+layout_mode = 2
+custom_minimum_size = Vector2(296, 0)
+theme_override_constants/separation = 9
+
+[node name="Heading" type="Label" parent="Panel"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+theme_override_colors/font_color = Color(1, 0.74, 0.86, 1)
+autowrap_mode = 2
+
+[node name="Active" type="Label" parent="Panel"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+autowrap_mode = 2
+
+[node name="Order" type="Label" parent="Panel"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+clip_text = true
+theme_override_constants/line_spacing = 5
+
+[node name="Private" type="Label" parent="Panel"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+theme_override_colors/font_color = Color(1, 0.74, 0.86, 1)
+autowrap_mode = 2
+
+[node name="Location" type="Label" parent="Panel"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+autowrap_mode = 2
+
+[node name="Hint" type="Label" parent="Panel"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+theme_override_colors/font_color = Color(1, 0.74, 0.86, 1)
+autowrap_mode = 2
+size_flags_vertical = 3
+
+[node name="End" type="Button" parent="Panel"]
+layout_mode = 2
+text = "End Turn"
+
+[node name="Leave" type="Button" parent="Panel"]
+layout_mode = 2
+text = "Disconnect"

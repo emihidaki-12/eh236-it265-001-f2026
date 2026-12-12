@@ -11,6 +11,8 @@ var players: Dictionary = {}
 signal game_changed
 
 const GameSetup = preload("res://scripts/managers/game_setup.gd")
+const BoardState = preload("res://scripts/managers/board_state.gd")
+var board: BoardState
 var setup: GameSetup  # Host only
 var shift_id := 0
 var card := {}
@@ -96,6 +98,7 @@ func _return_to_lobby() -> void:
 
 
 func _clear_game() -> void:
+	board = null
 	setup = null
 	card = {}
 	turn_order = []
@@ -164,6 +167,10 @@ func _record_ready(id: int, shift: int) -> void:
 @rpc("authority", "call_local", "reliable")
 func _sync_ready(count: int) -> void:
 	ready_count = count
+	if count == CAPACITY:
+		# All peers already know the same order and public employee ID.
+		board = BoardState.new()
+		board.spawn(turn_order, employee_id)
 	game_changed.emit()
 
 
@@ -185,3 +192,61 @@ func leave(message := "Disconnected.") -> void:
 	_clear_game()
 	roster_changed.emit()
 	status_changed.emit(message)
+
+
+# The turn serial also rejects old clicks after the same player's next turn starts.
+func request_move(room: String) -> void:
+	_send_action(false, room)
+
+
+func end_turn() -> void:
+	_send_action(true, "")
+
+
+func _send_action(ending: bool, room: String) -> void:
+	if board == null:
+		return
+	if multiplayer.is_server():
+		_apply_action(SERVER, shift_id, board.turn, ending, room)
+	else:
+		_request_action.rpc_id(SERVER, shift_id, board.turn, ending, room)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_action(shift: int, serial: int, ending: bool, room: String) -> void:
+	if multiplayer.is_server():
+		_apply_action(multiplayer.get_remote_sender_id(), shift, serial, ending, room)
+
+
+func active_id() -> int:
+	return turn_order[board.turn % CAPACITY]
+
+
+func _apply_action(id: int, shift: int, serial: int, ending: bool, room: String) -> void:
+	if setup == null or board == null or shift != shift_id:
+		return
+	if serial != board.turn or id != active_id() or ready_count != CAPACITY:
+		return
+	if ending:
+		if board.must_leave(id):
+			return
+		board.turn += 1
+		board.moved = false
+	else:
+		if room not in board.destinations(id, employee_id):
+			return
+		board.locations[id] = room
+		board.moved = true
+	# Public board data only. No setup object or private cards.
+	_sync_board.rpc(board.locations, board.turn, board.moved)
+	game_changed.emit()
+
+
+@rpc("authority", "call_remote", "reliable")
+func _sync_board(positions: Dictionary, serial: int, moved: bool) -> void:
+	if board == null:
+		return
+	board.locations = positions
+	board.turn = serial
+	board.moved = moved
+	game_changed.emit()

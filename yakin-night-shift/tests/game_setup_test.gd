@@ -60,15 +60,15 @@ func run() -> void:
 	await create_timer(0.3).timeout
 	for menu in menus:
 		check(menu.network.ready_count == 4, "Duplicate Ready counted")
-		check(not menu.get_node("%Game/Order").visible, "Round opened early")
+		check(not menu.board_view.visible, "Round opened early")
 	menus[4].get_node("%Game/Ready").pressed.emit()
 	await create_timer(0.3).timeout
 	for menu in menus:
 		check(menu.network.ready_count == 5, "Missing Ready")
-		check(menu.get_node("%Game/Order").is_visible_in_tree(), "Round missing")
-		check(menu.get_node("%Game/Heading").text.ends_with(host.players[host.turn_order[0]]), "Wrong turn")
-		check(menu.get_node("%Game/Order").text.count("(Employee)") == 1, "Employee label")
-		check(menu.get_node("%Game").size.y < 410, "Game panel too tall")
+		check(menu.board_view.get_node("Panel/Order").is_visible_in_tree(), "Round missing")
+		check(menu.board_view.get_node("Panel/Active").text.ends_with(host.players[host.turn_order[0]]), "Wrong turn")
+		check(menu.board_view.get_node("Panel/Order").text.count("EMP ") == 1, "Employee label")
+		check(menu.board_view.size.y <= 648, "Game panel too tall")
 	print("Checked Ready barrier, round and active player")
 	await replace_player()
 	menus[0].get_node("%Start").pressed.emit()
