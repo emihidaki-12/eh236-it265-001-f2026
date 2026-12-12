@@ -1,8 +1,16 @@
 extends HBoxContainer
 
 
+var displayed := 0
+
+
 func bind(net) -> void:
-	$Store.destination_selected.connect(net.request_move)
+	$Panel/Ask.pressed.connect(_ask.bind(net))
+	$Panel/Submit.pressed.connect(_submit.bind(net))
+	$Panel/Answer.text_changed.connect(func(value: String):
+		$Panel/Submit.disabled = value.strip_edges().is_empty()
+	)
+	$Map/Store.destination_selected.connect(net.request_move)
 	$Panel/End.pressed.connect(net.end_turn)
 	$Panel/Leave.pressed.connect(net.leave)
 
@@ -37,11 +45,68 @@ func refresh(net) -> void:
 		$Panel/Hint.text = "Your turn! Move used. End your turn when ready."
 	else:
 		$Panel/Hint.text = "Your turn! Click a mint room to move or end your turn to stay."
-	$Store.refresh(net, me)
+	_update_questions(net, me, mine)
+	$Map/Store.refresh(net, me)
 
 
 func clear_board() -> void:
+	displayed = 0
+	$Map/History.clear()
+	$Map/History.add_text("INTERACTION HISTORY   /   Public answers\n")
+	$Panel/Answer.clear()
+	$Panel/Submit.disabled = true
+	$Panel/Card.text = ""
 	$Panel/Private.text = ""
-	$Store.positions = {}
-	$Store.valid = []
+	$Map/Store.positions = {}
+	$Map/Store.valid = []
 	hide()
+
+
+func _ask(net) -> void:
+	if $Panel/Target.selected >= 0:
+		net.ask_question($Panel/Target.get_selected_id())
+
+
+func _submit(net) -> void:
+	net.submit_answer($Panel/Answer.text)
+
+
+func _update_questions(net, me: int, mine: bool) -> void:
+	var state = net.board
+	var q = state.questions
+	var pending: bool = q.target != 0
+	var answering: bool = q.target == me
+	var can_ask: bool = mine and q.asked_turn != state.turn
+	$Panel/Order.visible = not pending
+	$Panel/Target.clear()
+	if can_ask:
+		for id in q.eligible(state, me):
+			$Panel/Target.add_item(net.players[id], id)
+	$Panel/Target.visible = can_ask and $Panel/Target.item_count > 0
+	$Panel/Ask.visible = can_ask
+	$Panel/Ask.disabled = not $Panel/Target.visible
+	$Panel/Ask.text = "Ask Question" if $Panel/Target.visible else "No one nearby"
+	$Panel/Card.visible = pending
+	$Panel/Card.text = q.prompt
+	$Panel/Answer.visible = answering
+	$Panel/Submit.visible = answering
+	if not answering:
+		$Panel/Submit.disabled = true
+		$Panel/Answer.clear()
+	if pending:
+		$Panel/End.disabled = true
+		$Panel/Hint.text = "Waiting for answer from " + net.players[q.target]
+		if answering:
+			$Panel/Hint.text = "Your answer will be public. Avoid naming the special."
+			$Panel/Answer.grab_focus()
+	elif mine and not can_ask:
+		$Panel/Hint.text = "Answer received. End your turn when ready."
+	elif can_ask and not state.must_leave(me):
+		$Panel/Hint.text = "Your turn. Ask or end your turn." if state.moved else "Your turn. Move, ask here or end your turn."
+
+	# Plain text prevents player input from changing history formatting.
+	while displayed < q.history.size():
+		var entry: Dictionary = q.history[displayed]
+		$Map/History.add_text("Round %d   /   %s → %s     %s\n%s\n\n" % [
+			entry.round, entry.asker, entry.respondent, entry.question, entry.answer])
+		displayed += 1

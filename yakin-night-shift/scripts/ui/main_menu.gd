@@ -12,7 +12,7 @@ func _ready() -> void:
 	board_view.hide()
 	board_view.bind(network)
 	$Center/Card.add_theme_stylebox_override("panel", _box("412953", 26))
-	for button in [%Host, %Join, %Start, %Leave, %Exit, %Game.get_node("Ready"), board_view.get_node("Panel/End"), board_view.get_node("Panel/Leave")]:
+	for button in [%Host, %Join, %Start, %Leave, %Exit, %Game.get_node("Ready"), board_view.get_node("Panel/Ask"), board_view.get_node("Panel/Submit"), board_view.get_node("Panel/End"), board_view.get_node("Panel/Leave")]:
 		button.add_theme_stylebox_override("normal", _box("ffbad6", 10))
 		button.add_theme_stylebox_override("hover", _box("ffe0ee", 10))
 		button.add_theme_stylebox_override("pressed", _box("d99cce", 10))

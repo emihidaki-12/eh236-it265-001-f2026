@@ -227,6 +227,8 @@ func _apply_action(id: int, shift: int, serial: int, ending: bool, room: String)
 		return
 	if serial != board.turn or id != active_id() or ready_count != CAPACITY:
 		return
+	if board.questions.target != 0:
+		return
 	if ending:
 		if board.must_leave(id):
 			return
@@ -249,4 +251,66 @@ func _sync_board(positions: Dictionary, serial: int, moved: bool) -> void:
 	board.locations = positions
 	board.turn = serial
 	board.moved = moved
+	game_changed.emit()
+
+
+func ask_question(target: int) -> void:
+	if board == null:
+		return
+	if multiplayer.is_server():
+		_try_ask(SERVER, shift_id, board.turn, target)
+	else:
+		_ask.rpc_id(SERVER, shift_id, board.turn, target)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _ask(shift: int, serial: int, target: int) -> void:
+	if multiplayer.is_server():
+		_try_ask(multiplayer.get_remote_sender_id(), shift, serial, target)
+
+
+func _try_ask(sender: int, shift: int, serial: int, target: int) -> void:
+	if board == null or shift != shift_id or serial != board.turn or sender != active_id():
+		return
+	var questions = board.questions
+	if target not in questions.eligible(board, sender):
+		return
+	_show_question.rpc(target, questions.CARDS.pick_random())
+
+
+@rpc("authority", "call_local", "reliable")
+func _show_question(target: int, prompt: String) -> void:
+	board.questions.begin(board.turn, target, prompt)
+	game_changed.emit()
+
+
+func submit_answer(text: String) -> void:
+	if board == null:
+		return
+	if multiplayer.is_server():
+		_try_answer(SERVER, shift_id, board.turn, text)
+	else:
+		_answer.rpc_id(SERVER, shift_id, board.turn, text)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _answer(shift: int, serial: int, text: String) -> void:
+	if multiplayer.is_server():
+		_try_answer(multiplayer.get_remote_sender_id(), shift, serial, text)
+
+
+func _try_answer(sender: int, shift: int, serial: int, text: String) -> void:
+	if board == null or shift != shift_id or serial != board.turn:
+		return
+	if sender != board.questions.target or not board.questions.valid_answer(text):
+		return
+	# Player text is public. Keep each entry on its own lines.
+	_record_answer.rpc(text.strip_edges().replace("\n", " ").replace("\r", " "))
+
+
+@rpc("authority", "call_local", "reliable")
+func _record_answer(text: String) -> void:
+	# Reliable ordered delivery lets each peer append just the new answer.
+	var questions = board.questions
+	questions.complete(board.round_number(CAPACITY), players[active_id()], players[questions.target], text)
 	game_changed.emit()

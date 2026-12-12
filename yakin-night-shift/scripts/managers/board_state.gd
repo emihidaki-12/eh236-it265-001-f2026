@@ -8,6 +8,7 @@ const LINKS := [
 	["Entrance", "Snack Aisles"], ["Entrance", "Drinks Section"]
 ]
 
+var questions = preload("res://scripts/managers/questions.gd").new()
 var locations := {}
 var turn := 0
 var moved := false
@@ -20,7 +21,7 @@ func spawn(order: Array, employee: int) -> void:
 
 func destinations(id: int, employee: int) -> Array:
 	var result := []
-	if moved:
+	if moved or questions.asked_turn == turn:
 		return result
 	for link in LINKS:
 		if locations[id] in link:

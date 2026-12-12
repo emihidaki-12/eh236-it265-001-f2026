@@ -60,7 +60,7 @@ func run() -> void:
 		check(host.board.locations == before and host.board.turn == serial, "Illegal action")
 		if serial < 5:
 			# Drive a real map click for the employee and all four customers.
-			var store = menu.board_view.get_node("Store")
+			var store = menu.board_view.get_node("Map/Store")
 			var target := "Staff Room" if id == host.employee_id else "Checkout"
 			check(target in store.valid, "Missing highlight")
 			var click := InputEventMouseButton.new()
@@ -108,7 +108,7 @@ func verify_all(serial: int) -> void:
 		check(view.size.x <= 1152 and view.size.y <= 648, "Board overflow")
 		check(net.board.turn == serial and net.active_id() == host.turn_order[serial % 5], "Turn mismatch")
 		check(net.board.round_number(5) == 1 + floori(serial / 5.0), "Round mismatch")
-		check(view.get_node("Store").positions == host.board.locations, "Locations differ")
+		check(view.get_node("Map/Store").positions == host.board.locations, "Locations differ")
 		check(net.board.moved == host.board.moved, "Movement mismatch")
 		check(net.card == host.setup.card_for(id), "Private card mismatch")
 		if id != 1:
@@ -117,5 +117,5 @@ func verify_all(serial: int) -> void:
 			check(not net.card.has("special"), "Yokai payload")
 			check(not view.get_node("Panel/Private").text.contains(host.setup.special), "Food leak")
 		if id != net.active_id():
-			check(view.get_node("Store").valid.is_empty(), "Inactive highlights")
+			check(view.get_node("Map/Store").valid.is_empty(), "Inactive highlights")
 			check(view.get_node("Panel/End").disabled, "Inactive End Turn")
