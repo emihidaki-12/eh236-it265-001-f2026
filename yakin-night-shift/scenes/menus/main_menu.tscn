@@ -1,0 +1,126 @@
+﻿[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/main_menu.gd" id="1_ui"]
+[ext_resource type="Script" path="res://scripts/networking/network_manager.gd" id="2_net"]
+
+[node name="MainMenu" type="ColorRect"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.12, 0.075, 0.19, 1)
+script = ExtResource("1_ui")
+
+[node name="NetworkManager" type="Node" parent="."]
+script = ExtResource("2_net")
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Card" type="PanelContainer" parent="Center"]
+layout_mode = 2
+custom_minimum_size = Vector2(460, 0)
+
+[node name="Content" type="VBoxContainer" parent="Center/Card"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Studio" type="Label" parent="Center/Card/Content"]
+layout_mode = 2
+text = "Konbini Studio"
+horizontal_alignment = 1
+
+[node name="Title" type="Label" parent="Center/Card/Content"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.72, 0.85, 1)
+theme_override_font_sizes/font_size = 38
+text = "YAKIN: Night Shift"
+horizontal_alignment = 1
+
+[node name="Menu" type="VBoxContainer" parent="Center/Card/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="UsernameLabel" type="Label" parent="Center/Card/Content/Menu"]
+layout_mode = 2
+text = "Username"
+
+[node name="Username" type="LineEdit" parent="Center/Card/Content/Menu"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "Enter your name"
+max_length = 20
+
+[node name="AddressLabel" type="Label" parent="Center/Card/Content/Menu"]
+layout_mode = 2
+text = "Host IP address (joining only)"
+
+[node name="Address" type="LineEdit" parent="Center/Card/Content/Menu"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "127.0.0.1"
+
+[node name="Actions" type="HBoxContainer" parent="Center/Card/Content/Menu"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Host" type="Button" parent="Center/Card/Content/Menu/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Host Game"
+
+[node name="Join" type="Button" parent="Center/Card/Content/Menu/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Join Game"
+
+[node name="Exit" type="Button" parent="Center/Card/Content/Menu"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Exit"
+
+
+[node name="Lobby" type="VBoxContainer" parent="Center/Card/Content"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Count" type="Label" parent="Center/Card/Content/Lobby"]
+unique_name_in_owner = true
+layout_mode = 2
+horizontal_alignment = 1
+
+[node name="Roster" type="Label" parent="Center/Card/Content/Lobby"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 165)
+theme_override_constants/line_spacing = 10
+clip_text = true
+
+[node name="Start" type="Button" parent="Center/Card/Content/Lobby"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+text = "Start Game"
+
+[node name="Leave" type="Button" parent="Center/Card/Content"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+text = "Disconnect"
+
+[node name="Status" type="Label" parent="Center/Card/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 48)
+theme_override_colors/font_color = Color(0.9, 0.8, 1, 1)
+text = "LAN   /   5 players   /   Port 7000"
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 2

@@ -10,7 +10,8 @@ config_version=5
 
 [application]
 
-config/name="Yakin Night Shift"
+config/name="YAKIN: Night Shift"
+run/main_scene="res://scenes/menus/main_menu.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 config/icon="res://icon.svg"
 
