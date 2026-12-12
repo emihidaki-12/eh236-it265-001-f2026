@@ -7,6 +7,10 @@ var displayed := 0
 
 
 func bind(net) -> void:
+	var timer = preload("res://scripts/ui/countdown.gd").new()
+	timer.bind(net.clock)
+	$Panel.add_child(timer)
+	$Panel.move_child(timer, 1)
 	$Panel/Night/Pass.pressed.connect(net.submit_blackout)
 	$Panel/Night/Haunt.pressed.connect(func():
 		net.submit_blackout($Panel/Night/Targets.get_selected_id())
@@ -17,7 +21,7 @@ func bind(net) -> void:
 		$Panel/Submit.disabled = value.strip_edges().is_empty()
 	)
 	$Map/Store.destination_selected.connect(net.request_move)
-	$Panel/End.pressed.connect(net.end_turn)
+	$Panel/Stay.pressed.connect(net.stay)
 	$Panel/Leave.pressed.connect(net.leave)
 
 
@@ -44,15 +48,13 @@ func refresh(net) -> void:
 	if net.card.has("special"):
 		$Panel/Private.text += "\nToday's Special: " + net.card.special
 	$Panel/Location.text = "Location: " + state.locations[me] if state.locations.has(me) else "Eliminated  /  Spectating"
-	$Panel/End.disabled = not mine or state.must_leave(me)
+	$Panel/Stay.disabled = not mine or state.moved or state.must_leave(me)
 	if not mine:
 		$Panel/Hint.text = "Waiting for " + net.players.get(active, "") + " to finish."
 	elif state.must_leave(me):
-		$Panel/Hint.text = "Your turn! Leave the Staff Room before ending your turn."
-	elif state.moved:
-		$Panel/Hint.text = "Your turn! Move used. End your turn when ready."
+		$Panel/Hint.text = "Your turn! Leave the Staff Room. You cannot stay."
 	else:
-		$Panel/Hint.text = "Your turn! Click a mint room to move or end your turn to stay."
+		$Panel/Hint.text = "Your turn! Move to a mint room or select Stay."
 	_update_questions(net, me, mine)
 	$Map/Store.refresh(net, me)
 	_refresh_night(net, me)
@@ -88,7 +90,7 @@ func _update_questions(net, me: int, mine: bool) -> void:
 	var q = state.questions
 	var pending: bool = q.target != 0
 	var answering: bool = q.target == me
-	var can_ask: bool = mine and q.asked_turn != state.turn
+	var can_ask: bool = mine and net.clock.phase == "selection"
 	$Panel/Order.visible = not pending
 	$Panel/Target.clear()
 	if can_ask:
@@ -106,15 +108,15 @@ func _update_questions(net, me: int, mine: bool) -> void:
 		$Panel/Submit.disabled = true
 		$Panel/Answer.clear()
 	if pending:
-		$Panel/End.disabled = true
+		$Panel/Stay.disabled = true
 		$Panel/Hint.text = "Waiting for answer from " + net.players[q.target]
 		if answering:
 			$Panel/Hint.text = "Your answer will be public. Avoid naming the special."
 			$Panel/Answer.grab_focus()
-	elif mine and not can_ask:
-		$Panel/Hint.text = "Answer received. End your turn when ready."
-	elif can_ask and not state.must_leave(me):
-		$Panel/Hint.text = "Your turn. Ask or end your turn." if state.moved else "Your turn. Move, ask here or end your turn."
+	elif can_ask:
+		$Panel/Hint.text = "Choose a nearby player. A question is required."
+	elif net.clock.phase == "selection":
+		$Panel/Hint.text = net.players[net.active_id()] + " is choosing a player."
 
 	# Plain text prevents player input from changing history formatting.
 	while displayed < q.history.size():
@@ -128,8 +130,8 @@ func _refresh_night(net, me: int) -> void:
 	var state = net.board
 	$Map/Store/Dark.visible = state.blackout
 	$Panel/Night.visible = state.blackout
-	$Panel/End.visible = not state.blackout
-	$Panel/End.disabled = state.blackout or $Panel/End.disabled
+	$Panel/Stay.visible = net.clock.phase == "movement"
+	$Panel/Stay.disabled = state.blackout or $Panel/Stay.disabled
 	$Panel/Night/Targets.clear()
 	if state.result != "" and last_result_turn != state.round_number(net.CAPACITY):
 		last_result_turn = state.round_number(net.CAPACITY)

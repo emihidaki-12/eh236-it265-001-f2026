@@ -128,9 +128,9 @@ text = "HAUNT"
 layout_mode = 2
 text = "PASS"
 
-[node name="End" type="Button" parent="Panel"]
+[node name="Stay" type="Button" parent="Panel"]
 layout_mode = 2
-text = "End Turn"
+text = "Stay"
 
 [node name="Leave" type="Button" parent="Panel"]
 layout_mode = 2

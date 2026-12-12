@@ -27,7 +27,7 @@ func run() -> void:
 		menu.get_node("%Username").text = "Guest" + str(i)
 		menu.get_node("%Host" if i == 0 else "%Join").pressed.emit()
 	host = menus[0].network
-	host.meeting.durations = {"discussion": 60, "voting": 60, "results": 60}
+	host.clock.durations.merge({"discussion": 60, "voting": 60, "results": 60}, true)
 	await create_timer(1.0).timeout
 	if host.players.size() != 5:
 		push_error("Could not form lobby")
@@ -62,8 +62,15 @@ func run() -> void:
 		check(host.board.questions.target == 0, "Invalid question accepted")
 		if active == host.employee_id:
 			asker.request_move("Entrance")
-			await create_timer(0.12).timeout
+		else:
+			asker.stay()
+		await create_timer(0.12).timeout
 
+		asker.ask_question(active)
+		respondent.ask_question(customers[(customers.find(target) + 1) % 4])
+		asker.stay()
+		await create_timer(0.09).timeout
+		check(host.clock.phase == "selection", "Selection bypassed")
 		var picker = panel.get_node("Target")
 		check(picker.get_item_index(target) >= 0, "Missing eligible player")
 		picker.select(picker.get_item_index(target))
@@ -77,10 +84,10 @@ func run() -> void:
 			check(view.size.y <= 648 and view.size.x <= 1152, "Panel overflow")
 			check(view.get_node("Panel/Card").text == prompt, "Prompt mismatch")
 			check(view.get_node("Panel/Answer").visible == (id == target), "Input permissions")
-			check(view.get_node("Panel/End").disabled, "End enabled")
+			check(view.get_node("Panel/Stay").disabled, "End enabled")
 		asker.ask_question(target)
 		asker.request_move("Snack Aisles")
-		asker.end_turn()
+		asker.stay()
 		asker.submit_answer("Unauthorized")
 		respondent.submit_answer("")
 		respondent.submit_answer("   ")
@@ -111,7 +118,7 @@ func run() -> void:
 				check(net.setup == null, "Private setup leaked")
 			if host.setup.roles[id] == "Yokai":
 				check(not net.card.has("special"), "Food leaked")
-		asker.end_turn()
+		asker.stay()
 		await create_timer(0.15).timeout
 		if host.board.blackout:
 			for session in menus:
@@ -122,6 +129,8 @@ func run() -> void:
 	for menu in menus:
 		check(menu.network.board.round_number(5) == 2, "Round stalled")
 		check(menu.network.board.questions.history.size() == 5, "History lost")
+	by_id[host.active_id()].network.stay()
+	await create_timer(0.1).timeout
 	by_id[host.active_id()].network.ask_question(host.turn_order[1])
 	await create_timer(0.15).timeout
 	check(host.board.questions.target != 0, "No pending question")

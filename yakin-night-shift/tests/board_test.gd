@@ -27,7 +27,7 @@ func run() -> void:
 		menu.get_node("%Username").text = "Guest" + str(i)
 		menu.get_node("%Host" if i == 0 else "%Join").pressed.emit()
 	host = menus[0].network
-	host.meeting.durations = {"discussion": 60, "voting": 60, "results": 60}
+	host.clock.durations.merge({"discussion": 60, "voting": 60, "results": 60}, true)
 	await create_timer(1.0).timeout
 	if host.players.size() != 5:
 		push_error("Could not form lobby")
@@ -55,7 +55,7 @@ func run() -> void:
 		var other = by_id[host.turn_order[(serial + 1) % 5]].network
 		var before: Dictionary = host.board.locations.duplicate()
 		other.request_move("Snack Aisles")
-		other.end_turn()
+		other.stay()
 		net.request_move("Restroom")
 		await create_timer(0.12).timeout
 		check(host.board.locations == before and host.board.turn == serial, "Illegal action")
@@ -75,8 +75,8 @@ func run() -> void:
 			await create_timer(0.12).timeout
 			check(host.board.locations[id] == target, "Double move")
 		elif id == host.employee_id:
-			check(menu.board_view.get_node("Panel/End").disabled, "Must leave")
-			net.end_turn()
+			check(menu.board_view.get_node("Panel/Stay").disabled, "Must leave")
+			net.stay()
 			await create_timer(0.12).timeout
 			check(host.board.turn == serial, "Employee stayed")
 			net.request_move("Checkout")
@@ -86,9 +86,10 @@ func run() -> void:
 			net.request_move("Staff Room")
 			await create_timer(0.12).timeout
 			check(host.board.locations[id] == "Checkout", "Unauthorized Staff Room entry")
-		verify_all(serial)
-		menu.board_view.get_node("Panel/End").pressed.emit()
-		await create_timer(0.12).timeout
+		if host.board.turn == serial and host.clock.phase == "movement":
+			menu.board_view.get_node("Panel/Stay").pressed.emit()
+			await create_timer(0.1).timeout
+		await answer_if_needed(id)
 		if host.board.blackout:
 			for session in menus:
 				session.network.submit_blackout()
@@ -123,4 +124,13 @@ func verify_all(serial: int) -> void:
 			check(not view.get_node("Panel/Private").text.contains(host.setup.special), "Food leak")
 		if id != net.active_id():
 			check(view.get_node("Map/Store").valid.is_empty(), "Inactive highlights")
-			check(view.get_node("Panel/End").disabled, "Inactive End Turn")
+			check(view.get_node("Panel/Stay").disabled, "Inactive End Turn")
+
+
+func answer_if_needed(id: int) -> void:
+	if host.clock.phase == "selection":
+		var target: int = host.board.questions.eligible(host.board, id).front()
+		by_id[id].network.ask_question(target)
+		await create_timer(0.08).timeout
+		by_id[target].network.submit_answer("Soft")
+		await create_timer(0.08).timeout

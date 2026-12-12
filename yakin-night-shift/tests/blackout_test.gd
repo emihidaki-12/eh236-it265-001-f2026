@@ -27,7 +27,7 @@ func run() -> void:
 		menu.get_node("%Username").text = "Guest" + str(i)
 		menu.get_node("%Host" if i == 0 else "%Join").pressed.emit()
 	host = menus[0].network
-	host.meeting.durations = {"discussion": 60, "voting": 60, "results": 60}
+	host.clock.durations.merge({"discussion": 60, "voting": 60, "results": 60}, true)
 	await create_timer(1.0).timeout
 	if host.players.size() != 5:
 		push_error("Could not form lobby")
@@ -58,19 +58,20 @@ func run() -> void:
 		var living: Array = host.board.locations.keys()
 		for id in living:
 			check(host.active_id() == id, "Wrong surviving player")
-			by_id[id].network.end_turn()
-			await create_timer(0.12).timeout
+			by_id[id].network.stay()
+			await create_timer(0.1).timeout
+			await answer_if_needed(id)
 		for menu in menus:
 			var net = menu.network
 			check(net.board.blackout and net.active_id() == 0, "Phase mismatch")
 			check(menu.board_view.get_node("Map/Store/Dark").is_visible_in_tree(), "Overlay")
 			check(menu.board_view.size.y <= 648, "Overflow")
-			check(menu.board_view.get_node("Panel/End").disabled, "End enabled")
+			check(menu.board_view.get_node("Panel/Stay").disabled, "End enabled")
 			if net != ghost:
 				check(not menu.board_view.get_node("Panel/Night/Haunt").visible, "Haunt exposed")
 			if net != host:
 				check(net.setup == null, "Host data leaked")
-			net.end_turn()
+			net.stay()
 			net.request_move("Snack Aisles")
 			net.ask_question(second)
 		ghost.submit_blackout(yokai)
@@ -119,3 +120,12 @@ func run() -> void:
 	check(host.board == null, "Cleanup")
 	print("FAIL" if failed else "PASS blackout")
 	quit(1 if failed else 0)
+
+
+func answer_if_needed(id: int) -> void:
+	if host.clock.phase == "selection":
+		var target: int = host.board.questions.eligible(host.board, id).front()
+		by_id[id].network.ask_question(target)
+		await create_timer(0.08).timeout
+		by_id[target].network.submit_answer("Soft")
+		await create_timer(0.08).timeout

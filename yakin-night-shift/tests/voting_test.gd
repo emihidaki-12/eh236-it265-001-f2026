@@ -32,7 +32,7 @@ func run() -> void:
 		push_error("Could not form lobby")
 		quit(1)
 		return
-	host.meeting.durations = {"discussion": 450, "voting": 650, "results": 350}
+	host.clock.durations.merge({"discussion": 450, "voting": 650, "results": 350}, true)
 	for menu in menus:
 		by_id[menu.multiplayer.get_unique_id()] = menu
 	await deal()
@@ -67,7 +67,7 @@ func run() -> void:
 	await meeting(0)
 	menus[3].network.leave()
 	await create_timer(0.5).timeout
-	check(host.board == null and host.meeting.deadline == 0, "Disconnect did not cancel timer")
+	check(host.board == null and host.clock.deadline == 0, "Disconnect did not cancel timer")
 	print("FAIL" if failed else "PASS voting and victory")
 	quit(1 if failed else 0)
 
@@ -95,8 +95,10 @@ func meeting(target: int) -> void:
 		if id == host.employee_id and host.board.locations[id] == "Checkout":
 			by_id[id].network.request_move("Entrance")
 			await create_timer(0.08).timeout
-		by_id[id].network.end_turn()
-		await create_timer(0.08).timeout
+		else:
+			by_id[id].network.stay()
+			await create_timer(0.08).timeout
+		await answer_if_needed(id)
 	for id in host.board.locations:
 		by_id[id].network.submit_blackout(target if id == yokai else 0)
 	await create_timer(0.14).timeout
@@ -108,7 +110,7 @@ func meeting(target: int) -> void:
 		net.meeting.send_chat("x".repeat(151))
 		net.meeting.send_chat("Hello")
 		net.meeting.send_chat("Spam")
-		net.end_turn()
+		net.stay()
 		net.request_move("Checkout")
 	await create_timer(0.15).timeout
 	for menu in menus:
@@ -152,12 +154,12 @@ func victory(humans: bool) -> void:
 	await create_timer(0.42).timeout
 	for menu in menus:
 		var net = menu.network
-		check(net.meeting.phase == "over" and net.meeting.deadline == 0, "Game did not stop")
+		check(net.meeting.phase == "over" and net.clock.deadline == 0, "Game did not stop")
 		check(net.meeting.finale.humans == humans, "Wrong winner")
 		check(net.meeting.finale.roles == host.setup.roles and net.meeting.finale.food == host.setup.special, "Reveal")
 		if humans:
 			check(net.board.locations.has(customers[0]), "Haunt was not canceled")
-		net.end_turn()
+		net.stay()
 		net.submit_blackout()
 		net.meeting.vote(0)
 		if net != host:
@@ -170,3 +172,12 @@ func victory(humans: bool) -> void:
 		var net = menu.network
 		check(net.players.size() == 5 and net.board == null and net.card.is_empty(), "Lobby reset")
 		check(net.meeting.finale.is_empty() and net.meeting.history.is_empty(), "Meeting reset")
+
+
+func answer_if_needed(id: int) -> void:
+	if host.clock.phase == "selection":
+		var target: int = host.board.questions.eligible(host.board, id).front()
+		by_id[id].network.ask_question(target)
+		await create_timer(0.08).timeout
+		by_id[target].network.submit_answer("Soft")
+		await create_timer(0.08).timeout

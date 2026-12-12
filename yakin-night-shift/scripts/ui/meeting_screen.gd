@@ -5,7 +5,7 @@ var net
 var meeting
 var title := Label.new()
 var subtitle := Label.new()
-var timer := Label.new()
+var timer = preload("res://scripts/ui/countdown.gd").new()
 var roster := RichTextLabel.new()
 var records := RichTextLabel.new()
 var discussion := RichTextLabel.new()
@@ -23,16 +23,18 @@ func bind(network) -> void:
 	meeting = net.meeting
 	custom_minimum_size.x = 980
 	add_theme_constant_override("separation", 9)
-	for label in [title, subtitle, timer]:
+	for label in [title, subtitle]:
 		add_child(label)
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		label.add_theme_color_override("font_color", Color("ffbad6"))
+	timer.bind(net.clock)
+	add_child(timer)
 	title.add_theme_font_size_override("font_size", 30)
 	var columns := HBoxContainer.new()
 	add_child(columns)
 	for log_view in [roster, records, discussion]:
 		columns.add_child(log_view)
-		log_view.custom_minimum_size = Vector2(300, 300)
+		log_view.custom_minimum_size = Vector2(300, 270)
 		log_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var box := StyleBoxFlat.new()
 		box.bg_color = Color("412953")
@@ -60,12 +62,6 @@ func _send(text: String) -> void:
 	if not text.strip_edges().is_empty():
 		meeting.send_chat(text)
 		message.clear()
-
-
-func _process(_delta: float) -> void:
-	if visible and meeting != null:
-		timer.text = "%d s" % meeting.seconds
-		timer.modulate = Color("ff8877") if meeting.seconds <= 5 else Color.WHITE
 
 
 func clear_screen() -> void:

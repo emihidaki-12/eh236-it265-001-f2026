@@ -2,15 +2,12 @@ extends Node
 
 # Only the host runs deadlines, stores ballots and checks victory.
 @onready var net = get_parent()
-var durations := {"discussion": 30000, "voting": 20000, "results": 5000}
-var deadline := 0
 var voters := []
 var ballots := {}
 var last_chat := {}
 
 # Shared phase data and local receipt. No choices or pending target here.
 var phase := ""
-var seconds := 0
 var required := 0
 var voted := false
 var chat := PackedStringArray()
@@ -22,8 +19,6 @@ var finale := {}
 
 func reset() -> void:
 	phase = ""
-	deadline = 0
-	seconds = 0
 	required = 0
 	voted = false
 	voters.clear()
@@ -41,14 +36,13 @@ func start_discussion() -> void:
 
 
 func _start(stage: String) -> void:
-	deadline = Time.get_ticks_msec() + durations[stage]
-	_stage.rpc(stage, ceili(durations[stage] / 1000.0), required)
+	net.clock.start(stage)
+	_stage.rpc(stage, required)
 
 
 @rpc("authority", "call_local", "reliable")
-func _stage(stage: String, remaining: int, threshold: int) -> void:
+func _stage(stage: String, threshold: int) -> void:
 	phase = stage
-	seconds = remaining
 	required = threshold
 	if phase == "discussion":
 		voted = false
@@ -60,17 +54,8 @@ func _stage(stage: String, remaining: int, threshold: int) -> void:
 	net.game_changed.emit()
 
 
-func _process(_delta: float) -> void:
-	if deadline == 0 or not multiplayer.is_server():
-		return
-	var left := deadline - Time.get_ticks_msec()
-	if left > 0:
-		var tick := ceili(left / 1000.0)
-		if tick != seconds:
-			_tick.rpc(tick)
-		return
-	deadline = 0
-	match phase:
+func expire(stage: String) -> void:
+	match stage:
 		"discussion":
 			voters = net.board.locations.keys()
 			required = floori(voters.size() / 2.0) + 1
@@ -79,11 +64,6 @@ func _process(_delta: float) -> void:
 			_count_votes()
 		"results":
 			_resolve_haunt()
-
-
-@rpc("authority", "call_local", "reliable")
-func _tick(value: int) -> void:
-	seconds = value
 
 
 func send_chat(text: String) -> void:
@@ -111,7 +91,7 @@ func _submit(shift: int, turn: int, stage: String, text: String, candidate: int)
 
 func _accept(id: int, shift: int, turn: int, stage: String, text: String, candidate: int) -> void:
 	var now := Time.get_ticks_msec()
-	if shift != net.shift_id or stage != phase or now >= deadline:
+	if shift != net.shift_id or stage != phase or not net.clock.accepts(stage):
 		return
 	if net.board == null or turn != net.board.turn or not net.board.locations.has(id):
 		return
@@ -150,7 +130,6 @@ func _receipt() -> void:
 
 
 func _count_votes() -> void:
-	deadline = 0
 	var counts := {0: 0}
 	for id in voters:
 		if id != net.employee_id:
@@ -217,7 +196,6 @@ func _check_victory() -> bool:
 		reason = "Only one human remains."
 	else:
 		return false
-	deadline = 0
 	net.setup.blackout.choices.clear()
 	phase = "over"
 	_finish.rpc(humans_win, reason, net.setup.roles, net.setup.special)
@@ -226,8 +204,8 @@ func _check_victory() -> bool:
 
 @rpc("authority", "call_local", "reliable")
 func _finish(humans: bool, reason: String, roles: Dictionary, food: String) -> void:
+	net.clock.reset()
 	phase = "over"
-	seconds = 0
 	net.board.questions.target = 0
 	net.board.questions.prompt = ""
 	finale = {"humans": humans, "reason": reason, "roles": roles, "food": food}
