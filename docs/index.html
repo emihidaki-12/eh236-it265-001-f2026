@@ -1,0 +1,72 @@
+---
+layout: default
+title: "Konbini Studio | IT265 • Emi Hidaki"
+---
+<style>
+  .shift-banner {background:#302347;color:#fff6eb;border-radius:14px;padding:clamp(18px,4vw,40px);border-top:7px solid #ff99c5}
+  .shift-banner .studio {color:#ffd0e6;font-weight:700;letter-spacing:.06em}
+  .shift-banner h2 {color:inherit;border:0;margin:12px 0 0;font-size:clamp(1.8rem,5vw,3rem)}
+  .shift-banner p {max-width:68ch}
+  .shift-banner .play {display:inline-block;background:#ffb1d3;color:#302347;padding:14px 20px;border-radius:8px;font-weight:700;font-size:1.1rem}
+  .shift-banner .play:hover {background:#ffdaea}
+  .shift-banner .play:focus-visible {outline:3px solid white;outline-offset:4px}
+  .shift-banner .join {margin:18px 0 0}
+  .shift-gallery {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+  .shift-gallery figure {margin:0}
+  .shift-gallery figure:first-child {grid-column:1/-1}
+  .shift-gallery img {display:block;width:100%;border-radius:8px;margin-bottom:6px}
+  @media(max-width:640px){.shift-gallery {grid-template-columns:1fr}}
+</style>
+
+<section class="shift-banner">
+  <p class="studio">Konbini Studio · Emi Hidaki · IT265</p>
+  <h2>YAKIN: Night Shift</h2>
+  <p>One customer in this Japanese convenience store is a yokai. Everyone else knows Today’s Special. Can you spot the bluff before the lights go out?</p>
+  <p>My completed digital prototype is a turn-based social deduction game built in Godot and playtested on itch.io.</p>
+  <a class="play" href="https://emihidaki.itch.io/yakin-night-shift">Play YAKIN: Night Shift</a>
+  <a class="play" style="margin-top:8px;background:#b7f4de" href="Final-Game-Design-Document.html">Final Game Design Document</a>
+  <p class="join"><strong>Requires 3–5 players and an active WebSocket server provided by the host.</strong> The host keeps the server running for the match and shares its secure WebSocket URL. Each player opens the game on itch.io in a browser and joins using that same URL.</p>
+</section>
+
+<h2>How to survive the shift</h2>
+<ul>
+  <li><strong>Get the store ready.</strong> Move between seven rooms and finish minigames like scanning groceries and sorting drinks. Humans win at 100% Store Readiness. Even ghosts can finish their tasks.</li>
+  <li><strong>Question your neighbors.</strong> Give clues without naming the food. The yokai gets fake tasks and has to improvise every answer.</li>
+  <li><strong>Vote at midnight.</strong> A majority can vote out the yokai before its haunt takes effect. The yokai wins if the employee is eliminated or only one human remains.</li>
+</ul>
+
+<h2>Gameplay screenshots</h2>
+<p>Select a screenshot to view it at full size.</p>
+<div class="shift-gallery">
+  <figure>
+    <a href="yakin/board.png"><img src="yakin/board.png" alt="The store map with player locations and the turn display"></a>
+    <figcaption>Plan your route through the store.</figcaption>
+  </figure>
+  <figure>
+    <a href="yakin/puzzleCheckout.png"><img src="yakin/puzzleCheckout.png" alt="Checkout product scanning minigame"></a>
+    <figcaption>Scan products at Checkout.</figcaption>
+  </figure>
+  <figure>
+    <a href="yakin/voting.png"><img src="yakin/voting.png" alt="Midnight voting screen with ballot options"></a>
+    <figcaption>Decide who was bluffing.</figcaption>
+  </figure>
+</div>
+
+<h2>IT265 development logs</h2>
+<ul>
+  <li><a href="Module-001-Dev-Log.html">Module 001</a></li>
+  <li><a href="Module-002-Dev-Log.html">Module 002</a></li>
+  <li><a href="Module-003-Dev-Log.html">Module 003</a></li>
+  <li><a href="Module-004-Dev-Log.html">Module 004</a></li>
+  <li><a href="Module-005-Dev-Log.html">Module 005</a></li>
+  <li><a href="Module-008-Dev-Log.html">Module 008</a></li>
+  <li><a href="Module-009-Dev-Log.html">Module 009</a></li>
+  <li><a href="Module-010-Dev-Log.html">Module 010</a></li>
+  <li><a href="Module-011-Dev-Log.html">Module 011</a></li>
+</ul>
+<h2>Coursework</h2>
+<ul>
+  <li><a href="studio-brainstorm.html">Konbini Studio brainstorm</a></li>
+  <li><a href="module02-workshop/00-workshop-index.html">Module 2 concept workshop</a></li>
+  <li><a href="case-study-1---atari-v4r_01m4snad72960erq6x7ahw3ptg.pdf">Atari case study (PDF)</a></li>
+</ul>
