@@ -8,7 +8,9 @@ This document describes my vision for the complete game and the digital prototyp
 
 - Play prototype Itch.io -> https://emihidaki.itch.io/yakin-night-shift 
 - Repo link: https://github.com/emihidaki-12/eh236-it265-001-f2026 
-- Presentation youtube video: https://youtu.be/B_pfGkbh_Bw 
+- Presentation youtube video: https://youtu.be/B_pfGkbh_Bw
+
+- To Play online this is the web URL: wss://steps-come-lucy-nav.trycloudflare.com
 
 ## Table of Contents
 
@@ -359,6 +361,6 @@ The most important current limitation is that the browser build needs an active 
 
 - [Playable browser prototype](https://emihidaki.itch.io/yakin-night-shift)
 - [Source repository](https://github.com/emihidaki-12/eh236-it265-001-f2026)
-- [Konbini Studio coursework and development logs](https://emihidaki-12.github.io/eh236-it265-001-f2026/)
-- **Showcase recording:** Pending — add the final video link after recording.
+
+
 
