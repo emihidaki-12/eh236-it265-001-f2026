@@ -2,8 +2,7 @@
 
 **Developer:** Emi Hidaki  
 **Studio:** Konbini Studio  
-**Course:** IT265 — Fall 2026, NJIT  
-**Document version:** 2.0 — Final design and prototype scope
+**Course:** IT265
 
 This document describes my vision for the complete game and the digital prototype developed during the semester. Unless otherwise stated, the core rules describe the current prototype. Sections marked **Planned** describe proposed additions to the full game, not features available in the current build.
 
