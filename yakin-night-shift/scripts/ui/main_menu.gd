@@ -70,7 +70,8 @@ func _refresh() -> void:
 	%Lobby.visible = count > 0
 	%Leave.visible = not %Menu.visible
 	%Leave.text = "Cancel" if count == 0 else "Disconnect"
-	%Start.visible = count == network.CAPACITY and multiplayer.is_server()
+	%Start.visible = count > 0 and multiplayer.is_server()
+	%Start.disabled = not network.can_start()
 	if count == 0:
 		if %Menu.visible:
 			%Username.grab_focus()
@@ -88,11 +89,12 @@ func _refresh() -> void:
 	while rows.size() < network.CAPACITY:
 		rows.append("—   Open slot")
 	%Roster.text = "\n".join(rows)
-	if count == network.CAPACITY:
-		%Status.text = "Everyone is here!" if multiplayer.is_server() else "Waiting for the host to start."
+	if count < network.MIN_PLAYERS:
+		%Status.text = "Waiting for players. Start with 3–5, including the host."
+	elif multiplayer.is_server():
+		%Status.text = "Start now or wait for more players. Starting locks the lobby." if count < network.CAPACITY else "Lobby full. Start Game locks the roster."
 	else:
-		var state := "Hosting" if multiplayer.is_server() else "Connected"
-		%Status.text = state + "   /   Waiting for five players..."
+		%Status.text = "Waiting for the host to start. Joining closes at game start."
 
 
 func _on_ready_pressed() -> void:
@@ -117,4 +119,4 @@ func _refresh_game() -> void:
 		board_view.show()
 		board_view.refresh(network)
 	else:
-		%Status.text = "Ready   %d / %d" % [network.ready_count, network.CAPACITY]
+		%Status.text = "Lobby locked   /   Ready %d of %d" % [network.ready_count, network.match_size]

@@ -18,7 +18,7 @@
 
 **IT265 submission requirement:** “Record your digital prototype running in a browser. itch.io is preferred. GitHub Pages is also accepted.”
 
-Browser compatibility takes priority over optional artwork, sound and animation. Milestones 11–14 are plans. The implemented baseline through Milestone 10 uses a native five-player ENet lobby. Browser multiplayer is unverified.
+Browser compatibility takes priority over optional artwork, sound and animation. Milestones 12–14 are planned. Milestone 11 supports native ENet matches with 3–5 players. Browser multiplayer is unverified.
 
 These rules describe the intended game. See the development roadmap for implementation and testing status.
 
@@ -456,6 +456,13 @@ For Web, prefer [WebSocketMultiplayerPeer](https://docs.godotengine.org/en/stabl
 - Use a [single-threaded Web export](https://docs.godotengine.org/en/stable/tutorials/export/exporting_for_web.html) with the Compatibility renderer. Test browser loading, input, WebGL 2 availability, WSS reachability and reconnect errors in the intended hosting environment.
 - Prefer built-in Godot features and existing infrastructure. Avoid paid services, unnecessary dependencies, third-party matchmaking and external AI APIs.
 
+### Native host assumptions to remove in Milestone 12
+
+- NetworkManager currently creates an ENet server with a slot reserved for its local player, registers peer 1, and deals a local role and tasks. Separate the server peer from the participant roster and permit up to five remote participants on a headless server.
+- The menu and meeting screen use server status for lobby controls. Assign a lobby leader separately and validate Start Game and Return to Lobby requests on the server.
+- NetworkManager, Meeting, PuzzleSessions and ShiftEvents special-case peer 1 for local requests, private replies, clues and acknowledgements. Route by registered player ID. Keep authoritative state independent of a local role, scene controls or a player's UI.
+- Retain native playing-host behavior as a separate launch mode. Replace ENet-specific connection creation and admission controls behind a shared interface, keeping match rules based on registered seats and living IDs.
+
 ### Host Responsibilities
 
 Here, the host is the authoritative server. On a dedicated deployment, the player with lobby controls remains an ordinary client.
@@ -567,7 +574,7 @@ For Milestone 11, update the title screen, lobby instructions, Ready prompts, ro
 
 ## 21. Development Roadmap
 
-Milestones 1–10 are implemented. Preserve their gameplay and automated coverage as the player count and transport change.
+Milestones 1–11 are implemented. Preserve their gameplay and automated coverage as the player count and transport change.
 
 ### Milestone 1 — Main Menu and LAN Lobby
 Completed and manually tested.
@@ -620,6 +627,7 @@ Implemented. Round 1 uses normal rules. From Round 2 draw Quiet Night, Speed Che
 - Balance gameplay duration and difficulty.
 
 ### Milestone 11 — Flexible 3–5 Player Support
+Implemented for native ENet. The match roster and real task target are fixed at start. Voting uses the living roster. Manual playtesting remains scheduled for Milestone 14.
 - Implement the roster, role, task, lobby and UI rules in Sections 3, 5–7, 12 and 20. Audit hardcoded player counts, role decks, turn arithmetic, Ready gates, completion checks, seat displays and tests.
 - Automate matches at every valid size, invalid starts, capacity and late-join rejection, disconnect recovery and rematches with a changed player count.
 - Preserve role and task privacy, all victory paths, host timers, mandatory questions, ghost tasks, minigames, shift events and batched readiness. Verify that three-player matches can end after a single human elimination.

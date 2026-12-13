@@ -46,11 +46,11 @@ func refresh(net) -> void:
 	var state = net.board
 	var event: String = net.events.current
 	var title := "YAKIN" if event.is_empty() else event
-	$Panel/Heading.text = "R%d  /  %s" % [state.round_number(net.CAPACITY), title]
+	$Panel/Heading.text = "R%d  /  %s" % [state.round_number(net.match_size), title]
 	$Panel/Heading.add_theme_font_size_override("font_size", 20)
 	$Panel/Heading.tooltip_text = net.events.DESCRIPTIONS.get(event, "")
 	$Panel/Active.text = "Active: " + net.players.get(active, "")
-	var rows := PackedStringArray(["TURN ORDER"])
+	var rows := PackedStringArray(["TURN ORDER   •   %d/%d living" % [state.locations.size(), net.match_size]])
 	for i in net.turn_order.size():
 		var id: int = net.turn_order[i]
 		var marker := ">" if id == active else " "
@@ -161,8 +161,8 @@ func _refresh_night(net, me: int) -> void:
 	$Panel/Stay.visible = net.clock.phase == "movement"
 	$Panel/Stay.disabled = state.blackout or $Panel/Stay.disabled
 	$Panel/Night/Targets.clear()
-	if state.result != "" and last_result_turn != state.round_number(net.CAPACITY):
-		last_result_turn = state.round_number(net.CAPACITY)
+	if state.result != "" and last_result_turn != state.round_number(net.match_size):
+		last_result_turn = state.round_number(net.match_size)
 		$Map/Logs/History.add_text(net.meeting.tally.replace("\n", "  /  ") + "\n")
 		$Map/Logs/History.add_text("Midnight   /   %s\n\n" % state.result)
 
@@ -197,7 +197,7 @@ func _refresh_night(net, me: int) -> void:
 
 
 func _refresh_tasks(net, me: int) -> void:
-	readiness.refresh(net.readiness)
+	readiness.refresh(net.readiness, net.required_tasks)
 	var ghost: bool = not net.board.locations.has(me)
 	$Panel/Job.visible = false
 	$Panel/Job/Picker.clear()

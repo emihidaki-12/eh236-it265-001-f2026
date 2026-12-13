@@ -16,7 +16,9 @@ var ready_players := {}
 
 
 func _init(ids: Array) -> void:
-	var deck := ["Employee", "Human Customer", "Human Customer", "Human Customer", "Yokai"]
+	var deck := ["Employee", "Yokai"]
+	while deck.size() < ids.size():
+		deck.append("Human Customer")
 	deck.shuffle()
 	for i in ids.size():
 		roles[ids[i]] = deck[i]

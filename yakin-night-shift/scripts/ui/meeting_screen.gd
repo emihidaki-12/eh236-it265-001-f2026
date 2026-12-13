@@ -83,8 +83,8 @@ func refresh() -> void:
 	previous = phase
 	var over := phase == "over"
 	var voting := phase == "voting"
-	var round_no: int = net.board.round_number(net.CAPACITY)
-	readiness.refresh(net.readiness)
+	var round_no: int = net.board.round_number(net.match_size)
+	readiness.refresh(net.readiness, net.required_tasks)
 	timer.visible = not over
 	message.visible = phase == "discussion" and alive
 	send.visible = message.visible
@@ -96,7 +96,7 @@ func refresh() -> void:
 	if changed:
 		message.clear()
 		roster.clear()
-		roster.add_text("ROUND %d   /   SHIFT ROSTER\n\n" % round_no)
+		roster.add_text("ROUND %d   /   %d of %d living\n\n" % [round_no, net.board.locations.size(), net.match_size])
 		picker.clear()
 		picker.add_item("SKIP VOTE", 0)
 		for i in net.turn_order.size():

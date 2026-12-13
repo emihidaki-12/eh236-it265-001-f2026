@@ -4,6 +4,7 @@ signal status_changed(message: String)
 signal roster_changed
 
 const PORT := 7000
+const MIN_PLAYERS := 3
 const CAPACITY := 5
 const SERVER := 1
 
@@ -17,6 +18,13 @@ var setup: GameSetup  # Host only
 var shift_id := 0
 var my_tasks := {}
 var readiness := 0
+var required_tasks := 0
+
+# The turn order is the locked starting roster, including any later ghosts.
+var match_size: int:
+	get:
+		return turn_order.size()
+
 var card := {}
 var turn_order: Array = []
 var employee_id := 0
@@ -68,6 +76,11 @@ func connect_lobby(hosting: bool, nickname: String, address: String) -> void:
 		if error != OK:
 			leave("Cannot host. Check whether UDP port 7000 is in use.")
 			return
+		# All game traffic goes through the host. Avoid relaying disconnects
+		# to other clients that may already be leaving in the same poll.
+		if multiplayer is SceneMultiplayer:
+			multiplayer.multiplayer_peer = null
+			multiplayer.server_relay = false
 		multiplayer.multiplayer_peer = peer
 		players[SERVER] = username
 		roster_changed.emit()
@@ -90,7 +103,11 @@ func _register(nickname: String) -> void:
 	if not multiplayer.is_server():
 		return
 	var id := multiplayer.get_remote_sender_id()
-	if players.has(id) or players.size() >= CAPACITY:
+	if players.has(id):
+		return
+	# Also reject a registration already in flight when the host locked the lobby.
+	if setup != null or players.size() >= CAPACITY:
+		peer.disconnect_peer(id)
 		return
 	var clean := nickname.strip_edges().replace("\n", " ").replace("\r", " ").left(20)
 	if clean.is_empty():
@@ -103,15 +120,23 @@ func _register(nickname: String) -> void:
 func _player_left(id: int) -> void:
 	if peer != null and multiplayer.is_server() and players.erase(id):
 		_return_to_lobby()
+		# Finish processing all disconnects before sending the surviving roster.
+		_sync_after_leave.call_deferred(peer, shift_id, players.size())
+
+
+func _sync_after_leave(session: ENetMultiplayerPeer, shift: int, count: int) -> void:
+	if peer == session and shift == shift_id and setup == null and players.size() == count:
 		_sync_lobby.rpc(players)
 
 
 func _return_to_lobby() -> void:
+	if peer != null and multiplayer.is_server():
+		peer.refuse_new_connections = false
 	var interrupted: bool = not card.is_empty() and meeting.phase != "over"
 	_clear_game()
 	roster_changed.emit()
 	if interrupted:
-		status_changed.emit("A player left. Fill the lobby to start a new shift.")
+		status_changed.emit("A player left. Start a fresh shift with 3–5 players.")
 
 
 func _clear_game() -> void:
@@ -123,6 +148,7 @@ func _clear_game() -> void:
 	setup = null
 	my_tasks = {}
 	readiness = 0
+	required_tasks = 0
 	card = {}
 	turn_order = []
 	employee_id = 0
@@ -143,9 +169,15 @@ func _sync_lobby(roster: Dictionary) -> void:
 	_return_to_lobby()
 
 
+func can_start() -> bool:
+	return peer != null and multiplayer.is_server() and setup == null \
+		and players.size() >= MIN_PLAYERS and players.size() <= CAPACITY
+
+
 func start_game() -> void:
-	if peer == null or not multiplayer.is_server() or players.size() != CAPACITY or setup != null:
+	if not can_start():
 		return
+	peer.refuse_new_connections = true
 	shift_id += 1
 	setup = GameSetup.new(players.keys())
 	for player in players:
@@ -153,15 +185,16 @@ func start_game() -> void:
 	# Only the employee ID and turn order are shared. Deliver each card directly.
 	for id in players:
 		if id != SERVER:
-			_receive_card.rpc_id(id, shift_id, setup.employee, setup.order, setup.card_for(id))
-	_receive_card(shift_id, setup.employee, setup.order, setup.card_for(SERVER))
+			_receive_card.rpc_id(id, shift_id, setup.employee, setup.order, setup.tasks.required, setup.card_for(id))
+	_receive_card(shift_id, setup.employee, setup.order, setup.tasks.required, setup.card_for(SERVER))
 
 
 @rpc("authority", "call_remote", "reliable")
-func _receive_card(shift: int, employee: int, order: Array, private_card: Dictionary) -> void:
+func _receive_card(shift: int, employee: int, order: Array, target: int, private_card: Dictionary) -> void:
 	shift_id = shift
 	employee_id = employee
 	turn_order = order
+	required_tasks = target
 	card = private_card
 	game_changed.emit()
 
@@ -186,7 +219,7 @@ func _record_ready(id: int, shift: int) -> void:
 	if setup == null or shift != shift_id or not players.has(id) or setup.ready_players.has(id):
 		return
 	setup.ready_players[id] = true
-	if setup.ready_players.size() == CAPACITY:
+	if setup.ready_players.size() == match_size:
 		events.begin_round(1)
 		clock.start("movement", events.factor("movement"))
 	_sync_ready.rpc(setup.ready_players.size())
@@ -195,7 +228,7 @@ func _record_ready(id: int, shift: int) -> void:
 @rpc("authority", "call_local", "reliable")
 func _sync_ready(count: int) -> void:
 	ready_count = count
-	if count == CAPACITY:
+	if count == match_size:
 		# All peers already know the same order and public employee ID.
 		board = BoardState.new()
 		board.spawn(turn_order, employee_id)
@@ -203,7 +236,7 @@ func _sync_ready(count: int) -> void:
 
 
 func _connection_failed() -> void:
-	leave("Could not join. Check the IP and that the host is online with a free slot.")
+	leave("Could not join. Check the IP. The lobby may be full or in a match.")
 
 
 func _lost_host() -> void:
@@ -247,13 +280,13 @@ func _request_action(shift: int, serial: int, staying: bool, room: String) -> vo
 
 
 func active_id() -> int:
-	return 0 if board.blackout else turn_order[board.turn % CAPACITY]
+	return 0 if board.blackout else turn_order[board.turn % match_size]
 
 
 func _apply_action(id: int, shift: int, serial: int, staying: bool, room: String) -> void:
 	if setup == null or board == null or shift != shift_id:
 		return
-	if serial != board.turn or id != active_id() or ready_count != CAPACITY:
+	if serial != board.turn or id != active_id() or ready_count != match_size:
 		return
 	if not clock.accepts("movement"):
 		return
@@ -292,7 +325,7 @@ func _publish_board() -> void:
 
 func _finish_turn() -> void:
 	var next := _next_living(board.turn + 1)
-	if next >= board.round_number(CAPACITY) * CAPACITY:
+	if next >= board.round_number(match_size) * match_size:
 		_publish_board()
 		_progress.rpc(setup.tasks.completed)
 		clock.start("blackout")
@@ -410,13 +443,13 @@ func _try_answer(sender: int, shift: int, serial: int, text: String) -> void:
 func _record_answer(text: String) -> void:
 	# Reliable ordered delivery lets each peer append just the new answer.
 	var questions = board.questions
-	questions.complete(board.round_number(CAPACITY), players[active_id()], players[questions.target], text)
+	questions.complete(board.round_number(match_size), players[active_id()], players[questions.target], text)
 	game_changed.emit()
 
 
 # Keep original seat numbers so token colors and round numbering stay stable.
 func _next_living(serial: int) -> int:
-	while not board.locations.has(turn_order[serial % CAPACITY]):
+	while not board.locations.has(turn_order[serial % match_size]):
 		serial += 1
 	return serial
 
@@ -448,7 +481,7 @@ func _send_choice(shift: int, serial: int, target: int) -> void:
 func _accept_choice(id: int, shift: int, serial: int, target: int) -> void:
 	if meeting.phase != "" or board == null or not board.blackout or shift != shift_id or serial != board.turn:
 		return
-	var night := board.round_number(CAPACITY)
+	var night := board.round_number(match_size)
 	var actions = setup.blackout
 	if not clock.accepts("blackout") or not actions.accept(id, target, setup.roles, board.locations, night):
 		return
@@ -470,7 +503,7 @@ func _choice_saved(_haunted: bool) -> void:
 
 func resume_round(next_round: int) -> void:
 	if multiplayer.is_server() and meeting.phase == "results":
-		events.begin_round(board.round_number(CAPACITY) + 1)
+		events.begin_round(board.round_number(match_size) + 1)
 		clock.start("movement", events.factor("movement"))
 		_lights_on.rpc(_next_living(next_round))
 

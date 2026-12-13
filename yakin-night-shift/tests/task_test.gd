@@ -65,7 +65,7 @@ func run() -> void:
 			rooms.append(job.room)
 			if job.fake:
 				fake += 1
-	check(fake == 3 and tasks.jobs.size() == 15, "Wrong task counts")
+	check(fake == 3 and tasks.jobs.size() == host.match_size * tasks.PER_PLAYER, "Wrong task counts")
 
 	# After checking the random deal, use a reproducible set of adjacent rooms.
 	# This makes the first haunt and private ghost route deterministic.
@@ -111,9 +111,9 @@ func run() -> void:
 			session.act(999)
 			await create_timer(0.07).timeout
 			check(attempt.revision == 0 and not tasks.jobs[key].done, "Invalid request accepted")
-			if step < 5 and actor == customers[1]:
+			if step < host.match_size and actor == customers[1]:
 				menu.puzzle_view.skip.pressed.emit()
-			elif step < 5 and actor == customers[2]:
+			elif step < host.match_size and actor == customers[2]:
 				await create_timer(1.45).timeout
 				host.puzzles._accept(actor, host.shift_id, attempt.token, 0, 0, false)
 			else:
@@ -121,16 +121,16 @@ func run() -> void:
 				if actor != ghost:
 					credited += 1
 			await create_timer(0.1).timeout
-			check(tasks.jobs[key].done == (step >= 5 or actor not in [customers[1], customers[2]]), "Skip or completion")
+			check(tasks.jobs[key].done == (step >= host.match_size or actor not in [customers[1], customers[2]]), "Skip or completion")
 			check(net.my_tasks == tasks.personal(actor), "Owner update")
 			if host.meeting.phase != "over":
 				check(host.clock.phase != "task", "Task phase repeated")
 				check(menu.board_view.get_node("Map/Store").marked.has(room) == tasks.pending(actor, room), "Marker")
 		for session in menus:
-			check(session.network.readiness == (credited if credited == 12 or host.board.blackout else published), "Intermediate count leaked")
+			check(session.network.readiness == (credited if credited == tasks.required or host.board.blackout else published), "Intermediate count leaked")
 		if host.meeting.phase == "over":
 			break
-		if step < 5:
+		if step < host.match_size:
 			check(host.clock.phase == "selection", "Question skipped after task")
 		if host.clock.phase == "selection":
 			var target: int = host.board.questions.eligible(host.board, actor).front()
@@ -142,9 +142,9 @@ func run() -> void:
 			published = credited
 			check(host.readiness == published, "Blackout snapshot")
 			for id in host.board.locations:
-				by_id[id].network.submit_blackout(victim if step == 4 and id == ghost else 0)
+				by_id[id].network.submit_blackout(victim if step == host.match_size - 1 and id == ghost else 0)
 			await create_timer(0.55).timeout
-			if step == 4:
+			if step == host.match_size - 1:
 				check(not host.board.locations.has(victim), "Haunt missing")
 				check(tasks.personal(victim).size() == 3, "Lost ghost ownership")
 				check(tasks.jobs.keys() == ids and tasks.personal(ghost).size() == 3, "Ownership")
@@ -172,12 +172,12 @@ func run() -> void:
 					credited += 1
 					check(host.clock.deadline == deadline and host.board.turn == live_turn, "Ghost blocked living turn")
 					check(not host.board.locations.has(victim) and host.readiness == published, "Ghost leaked")
-	check(credited == 12, "Incomplete readiness run")
+	check(credited == tasks.required, "Incomplete readiness run")
 	for menu in menus:
 		var net = menu.network
 		check(net.meeting.phase == "over" and net.clock.deadline == 0, "Match did not stop")
 		check(net.meeting.finale.get("humans", false) and net.meeting.finale.get("reason", "").contains("morning shift"), "Wrong victory")
-		check(menu.meeting_view.readiness.bar.value == 12, "Final bar")
+		check(menu.meeting_view.readiness.bar.value == tasks.required, "Final bar")
 	host.meeting.return_lobby()
 	await create_timer(0.2).timeout
 	for menu in menus:
@@ -187,7 +187,7 @@ func run() -> void:
 	for menu in menus:
 		check(menu.network.puzzles.view.is_empty() and menu.network.my_tasks.size() == 3, "Rematch reset")
 		check(menu.network.readiness == 0, "Stale snapshot")
-	print("FAIL" if failed else "PASS private tasks, skips, timeout, ghosts, batching, rematch and 12/12 victory")
+	print("FAIL" if failed else "PASS private tasks, skips, timeout, ghosts, batching, rematch and full readiness victory")
 	quit(1 if failed else 0)
 
 

@@ -1,7 +1,7 @@
 extends RefCounted
 
 const PER_PLAYER := 3
-const REQUIRED := PER_PLAYER * 4
+var required := 0  # Fixed at the deal, including work later completed by ghosts.
 const JOBS := {
 	"Checkout": ["Scan Products", "Scan the items at the register."],
 	"Snack Aisles": ["Restock Shelves", "Sort the snacks onto their shelves."],
@@ -19,6 +19,8 @@ var completed := 0
 
 func _init(roles: Dictionary) -> void:
 	for player in roles:
+		if roles[player] != "Yokai":
+			required += PER_PLAYER
 		var rooms := JOBS.keys()
 		if roles[player] != "Employee":
 			rooms.erase("Staff Room")

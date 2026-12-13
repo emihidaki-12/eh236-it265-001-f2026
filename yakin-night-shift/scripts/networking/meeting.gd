@@ -157,11 +157,11 @@ func _outcome(id: int, summary: String) -> void:
 	banished = id
 	net.board.locations.erase(id)
 	tally = summary
-	history.append("Round %d  /  %s" % [net.board.round_number(net.CAPACITY), summary])
+	history.append("Round %d  /  %s" % [net.board.round_number(net.match_size), summary])
 
 
 func _resolve_haunt() -> void:
-	var night: int = net.board.round_number(net.CAPACITY)
+	var night: int = net.board.round_number(net.match_size)
 	var actions = net.setup.blackout
 	var victim: int = actions.resolve(night, net.board.locations)
 	var result := "The lights are back on... Everyone survived!"
@@ -171,7 +171,7 @@ func _resolve_haunt() -> void:
 		result = "The lights are back on. No further eliminations."
 	_haunt_result.rpc(victim, result)
 	if not check_victory():
-		net.resume_round(night * net.CAPACITY)
+		net.resume_round(night * net.match_size)
 
 
 @rpc("authority", "call_local", "reliable")
@@ -194,13 +194,13 @@ func check_victory() -> bool:
 	var reason := ""
 	if humans_win:
 		reason = "The yokai has been banished! The convenience store is safe... for now."
-	elif net.setup.tasks.completed == net.setup.tasks.REQUIRED:
+	elif net.setup.tasks.completed == net.setup.tasks.required:
 		net._progress.rpc(net.setup.tasks.completed)
 		humans_win = true
 		reason = "The convenience store is ready for the morning shift!"
 	elif not living.has(net.employee_id):
 		reason = "The employee was eliminated."
-	elif living.size() <= 2:
+	elif living.size() - 1 <= 1:  # The yokai is still alive.
 		reason = "Only one human remains."
 	else:
 		return false
