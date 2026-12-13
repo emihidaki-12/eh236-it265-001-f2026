@@ -149,7 +149,6 @@ func _count_votes() -> void:
 	voters.clear()
 	_outcome.rpc(out, "\n".join(lines))
 	if not check_victory():
-		net.reassign_tasks(out)
 		_start("results")
 
 
@@ -172,7 +171,6 @@ func _resolve_haunt() -> void:
 		result = "The lights are back on. No further eliminations."
 	_haunt_result.rpc(victim, result)
 	if not check_victory():
-		net.reassign_tasks(victim)
 		net.resume_round(night * net.CAPACITY)
 
 
@@ -195,6 +193,7 @@ func check_victory() -> bool:
 	if humans_win:
 		reason = "The yokai has been banished! The convenience store is safe... for now."
 	elif net.setup.tasks.completed == net.setup.tasks.REQUIRED:
+		net._progress.rpc(net.setup.tasks.completed)
 		humans_win = true
 		reason = "The convenience store is ready for the morning shift!"
 	elif not living.has(net.employee_id):
@@ -213,6 +212,7 @@ func check_victory() -> bool:
 
 @rpc("authority", "call_local", "reliable")
 func _finish(humans: bool, reason: String, roles: Dictionary, food: String) -> void:
+	net.puzzles.reset()
 	net.clock.reset()
 	phase = "over"
 	net.board.questions.target = 0

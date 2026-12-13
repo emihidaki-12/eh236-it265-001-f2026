@@ -12,7 +12,7 @@ const JOBS := {
 	"Staff Room": ["Security Check", "Review the overnight security report."]
 }
 
-# Only the host keeps this ledger. Ownership changes never create new work.
+# Only the host keeps this ledger. Elimination preserves ownership and progress.
 var jobs := {}
 var completed := 0
 
@@ -54,35 +54,3 @@ func complete(player: int, room: String, id: int) -> bool:
 	if not job.fake:
 		completed += 1
 	return true
-
-
-func redistribute(out: int, living: Dictionary, roles: Dictionary) -> Array:
-	var changed := []
-	var load_by_player := {}
-	for player in living:
-		if roles[player] != "Yokai":
-			load_by_player[player] = 0
-	for job in jobs.values():
-		if not job.done and load_by_player.has(job.owner):
-			load_by_player[job.owner] += 1
-
-	for job in jobs.values():
-		if job.owner != out or job.done or job.fake:
-			continue
-		# Assign to the smallest remaining workload, randomizing ties.
-		var candidates := load_by_player.keys()
-		candidates.shuffle()
-		var recipient := 0
-		for player in candidates:
-			if job.room == "Staff Room" and roles[player] != "Employee":
-				continue
-			if recipient == 0 or load_by_player[player] < load_by_player[recipient]:
-				recipient = player
-		if recipient != 0:
-			job.owner = recipient
-			load_by_player[recipient] += 1
-			if recipient not in changed:
-				changed.append(recipient)
-	if not changed.is_empty():
-		changed.append(out)
-	return changed

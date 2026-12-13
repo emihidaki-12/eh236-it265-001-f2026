@@ -15,11 +15,14 @@ func bind(net) -> void:
 	$Panel.move_child(timer, 1)
 	$Panel.add_child(readiness)
 	$Panel.move_child(readiness, 2)
-	$Panel/Job/Complete.pressed.connect(func():
+	$Panel/Job/Travel.pressed.connect(func():
 		if $Panel/Job/Picker.selected >= 0:
-			net.complete_task($Panel/Job/Picker.get_selected_id())
+			net.puzzles.travel($Panel/Job/Picker.get_selected_id())
 	)
-	$Panel/Job/Skip.pressed.connect(net.skip_task)
+	net.puzzles.changed.connect(func():
+		if net.board != null and visible and net.puzzles.view.is_empty() and net.puzzles.notice != "":
+			refresh(net)
+	)
 	$Panel/Night/Pass.pressed.connect(net.submit_blackout)
 	$Panel/Night/Haunt.pressed.connect(func():
 		net.submit_blackout($Panel/Night/Targets.get_selected_id())
@@ -67,7 +70,7 @@ func refresh(net) -> void:
 	_update_questions(net, me, mine)
 	$Map/Store.refresh(net, me)
 	_refresh_night(net, me)
-	_refresh_tasks(net, me, mine)
+	_refresh_tasks(net, me)
 
 
 func clear_board() -> void:
@@ -181,10 +184,10 @@ func _refresh_night(net, me: int) -> void:
 	$Panel/Night/Note.text = note
 
 
-func _refresh_tasks(net, me: int, mine: bool) -> void:
+func _refresh_tasks(net, me: int) -> void:
 	readiness.refresh(net.readiness)
-	var acting: bool = mine and net.clock.phase == "task"
-	$Panel/Job.visible = acting
+	var ghost: bool = not net.board.locations.has(me)
+	$Panel/Job.visible = false
 	$Panel/Job/Picker.clear()
 	var rows := PackedStringArray()
 	var done := 0
@@ -195,14 +198,17 @@ func _refresh_tasks(net, me: int, mine: bool) -> void:
 		if job.done:
 			status = "Done"
 			done += 1
-		elif acting and job.room == net.board.locations[me]:
-			$Panel/Job/Picker.add_item("%s  #%d" % [title, id], id)
+		elif ghost:
+			$Panel/Job/Picker.add_item("%s  /  %s" % [job.room, title], id)
 		rows.append("%s   %s  ·  %s  #%d" % [status, job.room, title, id])
 	var fake := "   FAKE" if net.card.role == "Yokai" else ""
 	$Map/Logs/Tasks.text = "YOUR SHIFT TASKS%s   %d/%d\n%s" % [
 		fake, done, rows.size(), "\n".join(rows)]
-	if acting:
+	if net.puzzles.notice != "":
+		$Map/Logs/Tasks.text = net.puzzles.notice + "\n" + $Map/Logs/Tasks.text
+	$Panel/Job.visible = ghost and $Panel/Job/Picker.item_count > 0
+	if ghost:
 		$Panel/Order.hide()
-		$Panel/Hint.text = Tasks.JOBS[net.board.locations[me]][1] + " Complete one task or skip."
+		$Panel/Hint.text = "Ghost shift • Travel privately to an unfinished task." if $Panel/Job.visible else "All ghost tasks finished."
 	elif net.clock.phase == "task":
 		$Panel/Hint.text = "Waiting for the next phase."

@@ -149,13 +149,9 @@ layout_mode = 2
 fit_to_longest_item = false
 clip_text = true
 
-[node name="Complete" type="Button" parent="Panel/Job"]
+[node name="Travel" type="Button" parent="Panel/Job"]
 layout_mode = 2
-text = "Complete Task"
-
-[node name="Skip" type="Button" parent="Panel/Job"]
-layout_mode = 2
-text = "Skip Task"
+text = "Ghost • Travel to task"
 
 [node name="Stay" type="Button" parent="Panel"]
 layout_mode = 2

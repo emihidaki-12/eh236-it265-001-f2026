@@ -560,7 +560,7 @@ Completed and manually tested.
 Completed and manually tested.
 
 ### Milestone 4 — Question System
-Completed and manually tested. Mandatory questioning will be added later.
+Completed and manually tested. Mandatory questioning was added in Milestone 7.
 
 ### Milestone 5 — Midnight Blackout
 Implemented. Core elimination and spectator functionality manually tested. Some additional edge cases still require verification.
@@ -589,6 +589,7 @@ Implemented. Core elimination and spectator functionality manually tested. Some 
 - Handle unfinished tasks after human elimination.
 
 ### Milestone 9 — Interactive Task Minigames
+Implemented with private ghost travel and independent puzzle timers. Task ownership stays with eliminated humans. Publish Store Readiness at blackout only, except for immediate 12/12 victory. Manual testing is deferred to final playtesting.
 - Implement room-specific minigames.
 - Improve task feedback.
 - Implement ghost task participation.

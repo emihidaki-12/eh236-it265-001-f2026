@@ -26,11 +26,14 @@ var peer: ENetMultiplayerPeer
 var timeout := Timer.new()
 
 
+var puzzles = preload("res://scripts/networking/puzzle_sessions.gd").new()
 var clock = preload("res://scripts/managers/phase_clock.gd").new()
 var meeting = preload("res://scripts/networking/meeting.gd").new()
 
 
 func _ready() -> void:
+	puzzles.name = "Puzzles"
+	add_child(puzzles)
 	clock.name = "PhaseClock"
 	add_child(clock)
 	clock.expired.connect(_expire_phase)
@@ -109,6 +112,7 @@ func _return_to_lobby() -> void:
 
 
 func _clear_game() -> void:
+	puzzles.reset()
 	clock.reset()
 	meeting.reset()
 	board = null
@@ -263,6 +267,7 @@ func _confirm_move(id: int, room: String) -> void:
 	if setup.tasks.pending(id, room):
 		clock.start("task")
 		_publish_board()
+		puzzles.start_living(id, room)
 	else:
 		_after_task(id)
 
@@ -284,6 +289,7 @@ func _finish_turn() -> void:
 	var next := _next_living(board.turn + 1)
 	if next >= board.round_number(CAPACITY) * CAPACITY:
 		_publish_board()
+		_progress.rpc(setup.tasks.completed)
 		clock.start("blackout")
 		_lights_out.rpc()
 		return
@@ -304,6 +310,7 @@ func _expire_phase(stage: String) -> void:
 				room = board.destinations(id, employee_id).front()
 			_confirm_move(id, room)
 		"task":
+			puzzles.expire(id)
 			_after_task(id)
 		"selection":
 			_draw_question(board.questions.eligible(board, id).pick_random())
@@ -474,53 +481,6 @@ func _send_list(id: int) -> void:
 @rpc("authority", "call_remote", "reliable")
 func _private_list(tasks: Dictionary) -> void:
 	my_tasks = tasks
-
-
-func reassign_tasks(out: int) -> void:
-	if out != 0 and multiplayer.is_server():
-		for id in setup.tasks.redistribute(out, board.locations, setup.roles):
-			_send_list(id)
-
-
-func complete_task(id: int) -> void:
-	_send_task(id, false)
-
-
-func skip_task() -> void:
-	_send_task(0, true)
-
-
-func _send_task(id: int, skip: bool) -> void:
-	if board == null or clock.phase != "task":
-		return
-	if multiplayer.is_server():
-		_try_task(SERVER, shift_id, board.turn, id, skip)
-	else:
-		_task_request.rpc_id(SERVER, shift_id, board.turn, id, skip)
-
-
-@rpc("any_peer", "call_remote", "reliable")
-func _task_request(shift: int, serial: int, id: int, skip: bool) -> void:
-	if multiplayer.is_server():
-		_try_task(multiplayer.get_remote_sender_id(), shift, serial, id, skip)
-
-
-func _try_task(sender: int, shift: int, serial: int, id: int, skip: bool) -> void:
-	if board == null or shift != shift_id or serial != board.turn or not clock.accepts("task"):
-		return
-	if sender != active_id() or not board.locations.has(sender):
-		return
-	if skip:
-		if id != 0:
-			return
-	else:
-		if not setup.tasks.complete(sender, board.locations[sender], id):
-			return
-		_send_list(sender)
-	# Send the same anonymous snapshot on skip, fake and real interactions.
-	_progress.rpc(setup.tasks.completed)
-	if not meeting.check_victory():
-		_after_task(sender)
 
 
 @rpc("authority", "call_local", "reliable")
