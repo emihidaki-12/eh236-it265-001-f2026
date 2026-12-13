@@ -1,11 +1,4 @@
----
-layout: default
-title: 'YAKIN: Night Shift — Final Game Design Document'
----
-
 # YAKIN: Night Shift
-
-*Someone in this store isn't human...*
 
 **Developer:** Emi Hidaki  
 **Studio:** Konbini Studio  
@@ -361,12 +354,10 @@ Met means the feature works as described within the stated prototype scope. Part
 
 The most important current limitation is that the browser build needs an active multiplayer server. A minimum of three players is required, and the game is designed primarily for desktop browsers. Permanent hosting, improved reconnection, expanded onboarding and additional content remain future development goals.
 
-## Appendix C — References and Project Links
+## References and Project Links
 
 - [Playable browser prototype](https://emihidaki.itch.io/yakin-night-shift)
 - [Source repository](https://github.com/emihidaki-12/eh236-it265-001-f2026)
 - [Konbini Studio coursework and development logs](https://emihidaki-12.github.io/eh236-it265-001-f2026/)
-- [Professor's recommended GDD template](https://github.com/saeidzebardast/game-design-document/blob/master/game-design-document-outline.md)
-- [Godot documentation](https://docs.godotengine.org/)
 - **Showcase recording:** Pending — add the final video link after recording.
 
