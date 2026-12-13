@@ -7,6 +7,7 @@ const FOODS := [
 ]
 
 var blackout = preload("res://scripts/managers/blackout.gd").new()
+var tasks
 var roles := {}
 var special: String
 var employee: int
@@ -22,6 +23,7 @@ func _init(ids: Array) -> void:
 		if deck[i] == "Employee":
 			employee = ids[i]
 
+	tasks = preload("res://scripts/managers/task_manager.gd").new(roles)
 	special = FOODS.pick_random()
 	# Shuffle independently so seat position gives no clue about the role.
 	order = ids.duplicate()

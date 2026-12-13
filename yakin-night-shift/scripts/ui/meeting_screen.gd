@@ -3,6 +3,7 @@ extends VBoxContainer
 const Store = preload("res://scripts/ui/store_map.gd")
 var net
 var meeting
+var readiness = preload("res://scripts/ui/readiness.gd").new()
 var title := Label.new()
 var subtitle := Label.new()
 var timer = preload("res://scripts/ui/countdown.gd").new()
@@ -29,12 +30,13 @@ func bind(network) -> void:
 		label.add_theme_color_override("font_color", Color("ffbad6"))
 	timer.bind(net.clock)
 	add_child(timer)
+	add_child(readiness)
 	title.add_theme_font_size_override("font_size", 30)
 	var columns := HBoxContainer.new()
 	add_child(columns)
 	for log_view in [roster, records, discussion]:
 		columns.add_child(log_view)
-		log_view.custom_minimum_size = Vector2(300, 270)
+		log_view.custom_minimum_size = Vector2(300, 240)
 		log_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var box := StyleBoxFlat.new()
 		box.bg_color = Color("412953")
@@ -82,6 +84,7 @@ func refresh() -> void:
 	var over := phase == "over"
 	var voting := phase == "voting"
 	var round_no: int = net.board.round_number(net.CAPACITY)
+	readiness.refresh(net.readiness)
 	timer.visible = not over
 	message.visible = phase == "discussion" and alive
 	send.visible = message.visible

@@ -1,7 +1,7 @@
 extends VBoxContainer
 
 const LABELS := {
-	"movement": "Movement", "selection": "Choose target", "response": "Answer",
+	"movement": "Movement", "task": "Store Task", "selection": "Choose target", "response": "Answer",
 	"blackout": "Blackout", "discussion": "Discussion", "voting": "Voting", "results": "Results"
 }
 var clock

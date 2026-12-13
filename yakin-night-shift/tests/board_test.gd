@@ -27,7 +27,7 @@ func run() -> void:
 		menu.get_node("%Username").text = "Guest" + str(i)
 		menu.get_node("%Host" if i == 0 else "%Join").pressed.emit()
 	host = menus[0].network
-	host.clock.durations.merge({"discussion": 60, "voting": 60, "results": 60}, true)
+	host.clock.durations.merge({"task": 20,"discussion": 60, "voting": 60, "results": 60}, true)
 	await create_timer(1.0).timeout
 	if host.players.size() != 5:
 		push_error("Could not form lobby")

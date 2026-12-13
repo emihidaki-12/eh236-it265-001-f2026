@@ -27,7 +27,7 @@ func run() -> void:
 		menu.get_node("%Username").text = "Guest" + str(i)
 		menu.get_node("%Host" if i == 0 else "%Join").pressed.emit()
 	host = menus[0].network
-	host.clock.durations.merge({"discussion": 60, "voting": 60, "results": 60}, true)
+	host.clock.durations.merge({"task": 20,"discussion": 60, "voting": 60, "results": 60}, true)
 	await create_timer(1.0).timeout
 	if host.players.size() != 5:
 		push_error("Could not form lobby")
@@ -107,7 +107,7 @@ func run() -> void:
 			check(not state.blackout and state.round_number(5) == night + 1, "Round mismatch")
 			check(state.locations == host.board.locations and not state.locations.has(victim), "Victim sync")
 			check(state.result == host.board.result, "Result mismatch")
-			check(menu.board_view.get_node("Map/History").get_parsed_text().contains(state.result), "Result UI")
+			check(menu.board_view.get_node("Map/Logs/History").get_parsed_text().contains(state.result), "Result UI")
 			if night in [2, 4, 5]:
 				check(state.result.contains("Everyone survived"), "Survival message")
 			else:

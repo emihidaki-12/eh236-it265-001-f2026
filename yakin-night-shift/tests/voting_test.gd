@@ -32,7 +32,7 @@ func run() -> void:
 		push_error("Could not form lobby")
 		quit(1)
 		return
-	host.clock.durations.merge({"discussion": 450, "voting": 650, "results": 350}, true)
+	host.clock.durations.merge({"task": 20,"discussion": 450, "voting": 650, "results": 350}, true)
 	for menu in menus:
 		by_id[menu.multiplayer.get_unique_id()] = menu
 	await deal()

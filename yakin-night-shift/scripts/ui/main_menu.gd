@@ -18,7 +18,7 @@ func _ready() -> void:
 	board_view.hide()
 	board_view.bind(network)
 	$Center/Card.add_theme_stylebox_override("panel", _box("412953", 26))
-	for button in [meeting_view.send, meeting_view.submit, meeting_view.lobby, meeting_view.leave, %Host, %Join, %Start, %Leave, %Exit, %Game.get_node("Ready"), board_view.get_node("Panel/Night/Pass"), board_view.get_node("Panel/Night/Haunt"), board_view.get_node("Panel/Ask"), board_view.get_node("Panel/Submit"), board_view.get_node("Panel/Stay"), board_view.get_node("Panel/Leave")]:
+	for button in [board_view.get_node("Panel/Job/Complete"), board_view.get_node("Panel/Job/Skip"), meeting_view.send, meeting_view.submit, meeting_view.lobby, meeting_view.leave, %Host, %Join, %Start, %Leave, %Exit, %Game.get_node("Ready"), board_view.get_node("Panel/Night/Pass"), board_view.get_node("Panel/Night/Haunt"), board_view.get_node("Panel/Ask"), board_view.get_node("Panel/Submit"), board_view.get_node("Panel/Stay"), board_view.get_node("Panel/Leave")]:
 		button.add_theme_stylebox_override("normal", _box("ffbad6", 10))
 		button.add_theme_stylebox_override("hover", _box("ffe0ee", 10))
 		button.add_theme_stylebox_override("pressed", _box("d99cce", 10))

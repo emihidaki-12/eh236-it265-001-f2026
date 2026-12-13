@@ -19,11 +19,16 @@ var valid := []
 var positions := {}
 var names := {}
 var order := []
+var marked := {}
 var local_id := 0
 var employee := 0
 
 
 func refresh(net, me: int) -> void:
+	marked.clear()
+	for job in net.my_tasks.values():
+		if not job.done:
+			marked[job.room] = true
 	local_id = me
 	employee = net.employee_id
 	names = net.players
@@ -53,6 +58,10 @@ func _draw() -> void:
 			draw_line(rect.position + Vector2(x, 4), rect.position + Vector2(x, 178), Color("130b3610"))
 		draw_rect(Rect2(rect.position + Vector2(7, 7), Vector2(238, 25)), INK)
 		_text(room + ("   >" if room in valid else ""), rect.position + Vector2(16, 25), 15, MINT if room in valid else Color.WHITE)
+		if marked.has(room):
+			var pin := rect.position + Vector2(231, 19)
+			draw_circle(pin, 10, Color("ffdb50"))
+			_text("!", pin + Vector2(-2, 5), 15, INK)
 		_fixtures(room, rect.position + Vector2(185, 41))
 		var slot := 0
 		for i in order.size():

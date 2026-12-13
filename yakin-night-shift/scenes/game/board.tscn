@@ -34,7 +34,19 @@ theme_override_colors/font_color = Color(1, 0.74, 0.86, 1)
 theme_override_font_sizes/font_size = 38
 text = "MIDNIGHT BLACKOUT"
 
-[node name="History" type="RichTextLabel" parent="Map"]
+[node name="Logs" type="HBoxContainer" parent="Map"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 12
+
+[node name="Tasks" type="RichTextLabel" parent="Map/Logs"]
+layout_mode = 2
+custom_minimum_size = Vector2(390, 86)
+theme_override_colors/default_color = Color(1, 0.91, 0.63, 1)
+theme_override_font_sizes/normal_font_size = 14
+
+[node name="History" type="RichTextLabel" parent="Map/Logs"]
+size_flags_horizontal = 3
 layout_mode = 2
 custom_minimum_size = Vector2(0, 86)
 size_flags_vertical = 3
@@ -127,6 +139,23 @@ text = "HAUNT"
 [node name="Pass" type="Button" parent="Panel/Night"]
 layout_mode = 2
 text = "PASS"
+
+[node name="Job" type="VBoxContainer" parent="Panel"]
+layout_mode = 2
+visible = false
+
+[node name="Picker" type="OptionButton" parent="Panel/Job"]
+layout_mode = 2
+fit_to_longest_item = false
+clip_text = true
+
+[node name="Complete" type="Button" parent="Panel/Job"]
+layout_mode = 2
+text = "Complete Task"
+
+[node name="Skip" type="Button" parent="Panel/Job"]
+layout_mode = 2
+text = "Skip Task"
 
 [node name="Stay" type="Button" parent="Panel"]
 layout_mode = 2

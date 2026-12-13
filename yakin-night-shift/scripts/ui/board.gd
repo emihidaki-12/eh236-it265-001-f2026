@@ -3,6 +3,8 @@ extends HBoxContainer
 
 const Blackout = preload("res://scripts/managers/blackout.gd")
 var last_result_turn := 0
+const Tasks = preload("res://scripts/managers/task_manager.gd")
+var readiness = preload("res://scripts/ui/readiness.gd").new()
 var displayed := 0
 
 
@@ -11,6 +13,13 @@ func bind(net) -> void:
 	timer.bind(net.clock)
 	$Panel.add_child(timer)
 	$Panel.move_child(timer, 1)
+	$Panel.add_child(readiness)
+	$Panel.move_child(readiness, 2)
+	$Panel/Job/Complete.pressed.connect(func():
+		if $Panel/Job/Picker.selected >= 0:
+			net.complete_task($Panel/Job/Picker.get_selected_id())
+	)
+	$Panel/Job/Skip.pressed.connect(net.skip_task)
 	$Panel/Night/Pass.pressed.connect(net.submit_blackout)
 	$Panel/Night/Haunt.pressed.connect(func():
 		net.submit_blackout($Panel/Night/Targets.get_selected_id())
@@ -58,15 +67,19 @@ func refresh(net) -> void:
 	_update_questions(net, me, mine)
 	$Map/Store.refresh(net, me)
 	_refresh_night(net, me)
+	_refresh_tasks(net, me, mine)
 
 
 func clear_board() -> void:
+	$Panel/Job/Picker.clear()
+	$Map/Logs/Tasks.clear()
+	$Map/Store.marked.clear()
 	last_result_turn = 0
 	$Panel/Night/Targets.clear()
 	$Panel/Night/Note.text = ""
 	displayed = 0
-	$Map/History.clear()
-	$Map/History.add_text("INTERACTION HISTORY   /   Public answers\n")
+	$Map/Logs/History.clear()
+	$Map/Logs/History.add_text("INTERACTION HISTORY   /   Public answers\n")
 	$Panel/Answer.clear()
 	$Panel/Submit.disabled = true
 	$Panel/Card.text = ""
@@ -121,7 +134,7 @@ func _update_questions(net, me: int, mine: bool) -> void:
 	# Plain text prevents player input from changing history formatting.
 	while displayed < q.history.size():
 		var entry: Dictionary = q.history[displayed]
-		$Map/History.add_text("Round %d   /   %s → %s     %s\n%s\n\n" % [
+		$Map/Logs/History.add_text("Round %d   /   %s → %s     %s\n%s\n\n" % [
 			entry.round, entry.asker, entry.respondent, entry.question, entry.answer])
 		displayed += 1
 
@@ -135,8 +148,8 @@ func _refresh_night(net, me: int) -> void:
 	$Panel/Night/Targets.clear()
 	if state.result != "" and last_result_turn != state.round_number(net.CAPACITY):
 		last_result_turn = state.round_number(net.CAPACITY)
-		$Map/History.add_text(net.meeting.tally.replace("\n", "  /  ") + "\n")
-		$Map/History.add_text("Midnight   /   %s\n\n" % state.result)
+		$Map/Logs/History.add_text(net.meeting.tally.replace("\n", "  /  ") + "\n")
+		$Map/Logs/History.add_text("Midnight   /   %s\n\n" % state.result)
 
 	if not state.blackout:
 		return
@@ -166,3 +179,30 @@ func _refresh_night(net, me: int) -> void:
 				$Panel/Night/Targets.show()
 				$Panel/Night/Haunt.show()
 	$Panel/Night/Note.text = note
+
+
+func _refresh_tasks(net, me: int, mine: bool) -> void:
+	readiness.refresh(net.readiness)
+	var acting: bool = mine and net.clock.phase == "task"
+	$Panel/Job.visible = acting
+	$Panel/Job/Picker.clear()
+	var rows := PackedStringArray()
+	var done := 0
+	for id in net.my_tasks:
+		var job: Dictionary = net.my_tasks[id]
+		var title: String = Tasks.JOBS[job.room][0]
+		var status := "Pending"
+		if job.done:
+			status = "Done"
+			done += 1
+		elif acting and job.room == net.board.locations[me]:
+			$Panel/Job/Picker.add_item("%s  #%d" % [title, id], id)
+		rows.append("%s   %s  ·  %s  #%d" % [status, job.room, title, id])
+	var fake := "   FAKE" if net.card.role == "Yokai" else ""
+	$Map/Logs/Tasks.text = "YOUR SHIFT TASKS%s   %d/%d\n%s" % [
+		fake, done, rows.size(), "\n".join(rows)]
+	if acting:
+		$Panel/Order.hide()
+		$Panel/Hint.text = Tasks.JOBS[net.board.locations[me]][1] + " Complete one task or skip."
+	elif net.clock.phase == "task":
+		$Panel/Hint.text = "Waiting for the next phase."

@@ -27,7 +27,7 @@ func run() -> void:
 		menu.get_node("%Username").text = "Guest" + str(i)
 		menu.get_node("%Host" if i == 0 else "%Join").pressed.emit()
 	host = menus[0].network
-	host.clock.durations.merge({"discussion": 60, "voting": 60, "results": 60}, true)
+	host.clock.durations.merge({"task": 20,"discussion": 60, "voting": 60, "results": 60}, true)
 	await create_timer(1.0).timeout
 	if host.players.size() != 5:
 		push_error("Could not form lobby")
@@ -112,7 +112,7 @@ func run() -> void:
 			check(history == q.history, "History mismatch")
 			check(history.back() == {"round": 1, "asker": host.players[active],
 				"respondent": host.players[target], "question": prompt, "answer": answer}, "Public fields")
-			check(by_id[id].board_view.get_node("Map/History").get_parsed_text().contains(answer), "History UI")
+			check(by_id[id].board_view.get_node("Map/Logs/History").get_parsed_text().contains(answer), "History UI")
 			check(net.card == host.setup.card_for(id), "Private card changed")
 			if id != 1:
 				check(net.setup == null, "Private setup leaked")

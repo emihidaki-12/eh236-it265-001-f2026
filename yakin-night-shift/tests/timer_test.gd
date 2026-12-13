@@ -27,7 +27,7 @@ func run() -> void:
 		menu.get_node("%Username").text = "Guest" + str(i)
 		menu.get_node("%Host" if i == 0 else "%Join").pressed.emit()
 	host = menus[0].network
-	host.clock.durations.merge({
+	host.clock.durations.merge({"task": 20,
 		"movement": 420, "selection": 230, "response": 270, "blackout": 320,
 		"discussion": 350, "voting": 330, "results": 270
 	}, true)
@@ -57,11 +57,11 @@ func run() -> void:
 		if actor == host.employee_id:
 			if serial < 5:
 				by_id[actor].network.request_move("Staff Room")
-				await create_timer(0.09).timeout
+				await create_timer(0.15).timeout
 				check(host.board.locations[actor] == "Staff Room", "Move before deadline")
 			else:
 				by_id[actor].network.stay()
-				await create_timer(0.45).timeout
+				await create_timer(0.51).timeout
 				check(host.board.locations[actor] == "Checkout", "Forced exit")
 			check(host.board.turn != serial or host.board.blackout, "Solo question")
 		else:

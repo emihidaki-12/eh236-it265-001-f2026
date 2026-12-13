@@ -15,6 +15,8 @@ const BoardState = preload("res://scripts/managers/board_state.gd")
 var board: BoardState
 var setup: GameSetup  # Host only
 var shift_id := 0
+var my_tasks := {}
+var readiness := 0
 var card := {}
 var turn_order: Array = []
 var employee_id := 0
@@ -111,6 +113,8 @@ func _clear_game() -> void:
 	meeting.reset()
 	board = null
 	setup = null
+	my_tasks = {}
+	readiness = 0
 	card = {}
 	turn_order = []
 	employee_id = 0
@@ -136,6 +140,8 @@ func start_game() -> void:
 		return
 	shift_id += 1
 	setup = GameSetup.new(players.keys())
+	for player in players:
+		_send_list(player)
 	# Only the employee ID and turn order are shared. Deliver each card directly.
 	for id in players:
 		if id != SERVER:
@@ -254,7 +260,14 @@ func _apply_action(id: int, shift: int, serial: int, staying: bool, room: String
 func _confirm_move(id: int, room: String) -> void:
 	board.locations[id] = room
 	board.moved = true
-	# Future room tasks can run here before checking for nearby players.
+	if setup.tasks.pending(id, room):
+		clock.start("task")
+		_publish_board()
+	else:
+		_after_task(id)
+
+
+func _after_task(id: int) -> void:
 	if board.questions.eligible(board, id).is_empty():
 		_finish_turn()
 	else:
@@ -290,6 +303,8 @@ func _expire_phase(stage: String) -> void:
 			if board.must_leave(id):
 				room = board.destinations(id, employee_id).front()
 			_confirm_move(id, room)
+		"task":
+			_after_task(id)
 		"selection":
 			_draw_question(board.questions.eligible(board, id).pick_random())
 		"response":
@@ -447,3 +462,67 @@ func _lights_on(serial: int) -> void:
 	board.moved = false
 	board.turn = serial
 	game_changed.emit()
+
+
+func _send_list(id: int) -> void:
+	if id == SERVER:
+		my_tasks = setup.tasks.personal(id)
+	else:
+		_private_list.rpc_id(id, setup.tasks.personal(id))
+
+
+@rpc("authority", "call_remote", "reliable")
+func _private_list(tasks: Dictionary) -> void:
+	my_tasks = tasks
+
+
+func reassign_tasks(out: int) -> void:
+	if out != 0 and multiplayer.is_server():
+		for id in setup.tasks.redistribute(out, board.locations, setup.roles):
+			_send_list(id)
+
+
+func complete_task(id: int) -> void:
+	_send_task(id, false)
+
+
+func skip_task() -> void:
+	_send_task(0, true)
+
+
+func _send_task(id: int, skip: bool) -> void:
+	if board == null or clock.phase != "task":
+		return
+	if multiplayer.is_server():
+		_try_task(SERVER, shift_id, board.turn, id, skip)
+	else:
+		_task_request.rpc_id(SERVER, shift_id, board.turn, id, skip)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _task_request(shift: int, serial: int, id: int, skip: bool) -> void:
+	if multiplayer.is_server():
+		_try_task(multiplayer.get_remote_sender_id(), shift, serial, id, skip)
+
+
+func _try_task(sender: int, shift: int, serial: int, id: int, skip: bool) -> void:
+	if board == null or shift != shift_id or serial != board.turn or not clock.accepts("task"):
+		return
+	if sender != active_id() or not board.locations.has(sender):
+		return
+	if skip:
+		if id != 0:
+			return
+	else:
+		if not setup.tasks.complete(sender, board.locations[sender], id):
+			return
+		_send_list(sender)
+	# Send the same anonymous snapshot on skip, fake and real interactions.
+	_progress.rpc(setup.tasks.completed)
+	if not meeting.check_victory():
+		_after_task(sender)
+
+
+@rpc("authority", "call_local", "reliable")
+func _progress(count: int) -> void:
+	readiness = count

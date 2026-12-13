@@ -148,7 +148,8 @@ func _count_votes() -> void:
 	ballots.clear()
 	voters.clear()
 	_outcome.rpc(out, "\n".join(lines))
-	if not _check_victory():
+	if not check_victory():
+		net.reassign_tasks(out)
 		_start("results")
 
 
@@ -170,7 +171,8 @@ func _resolve_haunt() -> void:
 	elif banished != 0:
 		result = "The lights are back on. No further eliminations."
 	_haunt_result.rpc(victim, result)
-	if not _check_victory():
+	if not check_victory():
+		net.reassign_tasks(victim)
 		net.resume_round(night * net.CAPACITY)
 
 
@@ -182,7 +184,9 @@ func _haunt_result(victim: int, result: String) -> void:
 	history.append(result)
 
 
-func _check_victory() -> bool:
+func check_victory() -> bool:
+	if not multiplayer.is_server():
+		return false
 	if phase == "over":
 		return true
 	var living = net.board.locations
@@ -190,6 +194,9 @@ func _check_victory() -> bool:
 	var reason := ""
 	if humans_win:
 		reason = "The yokai has been banished! The convenience store is safe... for now."
+	elif net.setup.tasks.completed == net.setup.tasks.REQUIRED:
+		humans_win = true
+		reason = "The convenience store is ready for the morning shift!"
 	elif not living.has(net.employee_id):
 		reason = "The employee was eliminated."
 	elif living.size() <= 2:
@@ -197,6 +204,8 @@ func _check_victory() -> bool:
 	else:
 		return false
 	net.setup.blackout.choices.clear()
+	ballots.clear()
+	voters.clear()
 	phase = "over"
 	_finish.rpc(humans_win, reason, net.setup.roles, net.setup.special)
 	return true
