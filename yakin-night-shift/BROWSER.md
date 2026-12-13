@@ -1,4 +1,4 @@
-# Browser multiplayer · Milestone 12
+# Browser multiplayer · release guide
 
 Run these commands from the project root on Windows with Godot 4.8 stable. The static Web host serves files. A separate Godot process runs one match at a time.
 
@@ -29,21 +29,50 @@ The script reads the local VS Code editor setting or accepts `-Godot "C:\path\to
 
 For connection failures, check the server console, URL, port, free seats and lobby state. A locked game refuses joins through game over. Refresh clients after rebuilding. Browser background throttling can delay rendering while server timers keep running.
 
-## HTTPS recording session
+## Upload the production ZIP
 
-With approval, use a temporary [Cloudflare Quick Tunnel](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) for the loopback server. Cloudflare [documents WebSocket forwarding](https://developers.cloudflare.com/cloudflare-one/faq/cloudflare-tunnels-faq/). No account, domain, router changes or paid hosting are needed.
+1. Use [itch.io's HTML5 instructions](https://itch.io/docs/creators/html5) and create a project under your own account. Choose **HTML Game**, title **YAKIN: Night Shift**, studio **Konbini Studio**. Keep the page in Draft or Restricted access during review.
+2. Upload `build/release/YAKIN-Night-Shift-Web.zip` intact. Check **This file will be played in the browser** where offered. The archive contains nine root files including `index.html`, WebAssembly, game data, JavaScript, audio worklets and images. Never upload the repository or a server executable.
+3. Recommended settings are **Embed in page**, 960 × 540, fullscreen available, Click to Play on, scrollbars off and desktop support. Leave SharedArrayBuffer support off for this single-threaded build. Save and preview before making the page public.
+4. Put “3–5 simultaneous players. Requires an active session and the organizer's current WSS address” above the play instructions. Share the temporary address directly with invited testers. Do not put a transient URL in the source or permanent page description.
+5. Perform the hosted acceptance check below. Publish only when satisfied. If using GitHub Pages instead, deploy only the nine static files at the chosen site path. Use the same separate WSS server.
 
-1. Install [cloudflared](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/) and start the Godot server above.
-2. Only when ready for public access, run `cloudflared tunnel --url http://127.0.0.1:7001`. This forwards the WebSocket upgrade to Godot. Keep the tunnel and Godot running.
-3. Replace the printed URL's `https://` with `wss://`. Enter that address in the HTTPS itch.io or GitHub Pages build on every client. Verify a full match and rematch before recording. Plain WS will be blocked on HTTPS.
-4. Anyone with the URL can join an open lobby. Share only with testers. Stop cloudflared with Ctrl+C immediately afterward, then stop Godot. The address changes on restart and has no uptime guarantee. A tunnel interruption can reset the match.
+## Windows session for hosted HTTPS play
+
+**This step creates public access. Only the organizer should run it, after approval.** A [Quick Tunnel](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/) provides a temporary hostname without a paid plan, domain, account or router rule. Cloudflare [supports WebSocket upgrades](https://developers.cloudflare.com/cloudflare-one/faq/cloudflare-tunnels-faq/). The tunnel carries the game socket only.
+
+1. Check with `Get-Command cloudflared`. If missing, run the following in PowerShell and approve the installer. Reopen PowerShell and run `cloudflared --version`. If WinGet is unavailable, use the [official Windows download](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/).
+
+```powershell
+winget install --id Cloudflare.cloudflared --exact --source winget
+```
+
+2. In terminal A, use the dedicated server command in **Run locally**. Confirm the console reports `Listening on ws://127.0.0.1:7001`. If binding fails, stop here. Verify the listener belongs to this Godot process before forwarding. The hosted page replaces the local static server.
+3. In terminal B, **only once authorized**, run exactly the command below. Forward only TCP 7001 on loopback. Never point the tunnel at a folder, HTTP development server, debugging port or credential service.
+
+```powershell
+cloudflared tunnel --url http://127.0.0.1:7001
+```
+
+4. Find the generated `https://…trycloudflare.com` address in terminal B. Change only the scheme to `wss://`. Paste that URL into **WebSocket server URL** in every hosted game window, without adding port 7001. Use the editable field inside the game frame. The parent page's query string may not reach the frame.
+5. Keep both terminals open. Test three browsers including one outside the host network. Check the secure socket handshake, leader, Ready, a full ending and rematch. Check browser audio after a click, fullscreen, reconnect errors and developer console errors. If it fails, verify the server locally, the current hostname, the tunnel process and network restrictions. Never fall back to plain WS from HTTPS.
+6. End the session with Ctrl+C in **B first**, then **A**. Confirm a new connection fails. Anyone with the URL can attempt to join. There is no session password, persistence or uptime guarantee. A restart changes the address and an interrupted connection can reset a match.
 
 ## Regression checks
 
 Run `& $console --headless --script res://tests/roster_test.gd -- --websocket` for the dedicated listener on TCP 7101. Omit `-- --websocket` for ENet. Both exercise 3–5 seats, permissions, private state, four victory paths, rematches and recovery.
 
-## Verification record
+## Production release verification · Milestone 14
+
+December 12, 2026. Chrome 158.0.8127.108 loaded the unmodified single-threaded release from a loopback HTTP server. Separate browser profiles used external mouse and keyboard input. No test script was injected into the game. The same nine production files were packaged and individually compared by SHA-256. The ZIP is 9,778,207 bytes, SHA-256 `9E770A70EC8A6895352BD9561C53BBAD76D166A04740FA5C88F6B572B39D13B5`. Recheck after any rebuild.
+
+- Three clients joined, read cards, readied, played through Checkout, questioning, timeouts, discussion, skip voting and Shift Events. A deliberate disconnect in Round 3 returned the group to the lobby.
+- A fourth browser joined and the departed client rejoined. The four-player match included a successful haunt. The eliminated customer used the private 20-second Snack Aisles puzzle while living turns continued under Unexpected Delivery. The ghost job raised public readiness to 1/9 at the next blackout. Two of three living players banished the yokai. All four clients displayed the human victory and received new cards after lobby return.
+- Inspected role privacy, status, gameplay and meeting layouts including a 960 × 540 mute check. Chrome reported running Web Audio at 48 kHz. No game exceptions or rendering errors appeared in the sampled browser logs. Native suites cover five seats and all four endings. Test the actual sound by ear and scroll long logs and rosters during manual review.
+- The game and server were tested locally only. WSS, itch.io access, a five-browser match and the final recording still require verification. See [PLAYTEST.md](PLAYTEST.md).
+
+## Earlier instrumented verification
 
 On December 12, 2026, three independent headless Chrome 158.0.8127.108 profiles loaded an instrumented single-threaded Web release via local HTTP and connected to the native dedicated server over WS. A temporary test driver used the client controls and action methods. The playable export excludes this driver. The clients saw three private tasks each, food only for humans, the Ready gate, movement, Entrance baskets, Checkout scanning, five recorded interactions, Speed Checkout, two blackouts, discussion and voting. Readiness rose to 1/6 and stayed there after the fake checkout. All three reported the visible “Only one human remains” ending and new role cards with readiness reset on the next deal.
 
-Native WebSocket regression tests cover all four endings and ghost participation with four and five seats. A three-player elimination is terminal. Hosted HTTPS/WSS, browser ghost play, manual input and visual review remain unverified.
+Native WebSocket regression tests cover all four endings and ghost participation with four and five seats. A three-player elimination is terminal. This earlier test did not verify public hosting or browser ghosts.

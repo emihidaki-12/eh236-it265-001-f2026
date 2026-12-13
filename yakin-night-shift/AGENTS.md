@@ -18,7 +18,7 @@
 
 **IT265 submission requirement:** “Record your digital prototype running in a browser. itch.io is preferred. GitHub Pages is also accepted.”
 
-Browser compatibility takes priority over optional artwork, sound and animation. Milestone 12 supports dedicated WebSockets and native ENet. Three local Chrome clients completed a match over WS. Hosted HTTPS/WSS remains unverified. Milestone 13 adds original pixel art, animation and sound. Milestone 14 remains planned.
+Browser compatibility takes priority over optional artwork, sound and animation. Milestone 12 supports dedicated WebSockets and native ENet. Three local Chrome clients completed a match over WS. Hosted HTTPS/WSS remains unverified. Milestone 13 adds original pixel art, animation and sound. Milestone 14 local release QA and packaging are complete. Hosted verification, manual acceptance, publishing and recording remain pending.
 
 These rules describe the intended game. See the development roadmap for implementation and testing status.
 
@@ -647,6 +647,10 @@ Run `tests/presentation_test.gd` alongside the previous suites for the seven pan
 - Prefer browser-compatible assets, efficient loading and responsive controls. Reduce optional art, audio or animation scope before compromising browser support.
 
 ### Milestone 14 — Final Playtesting, Publishing and Showcase
+**Completed locally:** All eleven regression scripts and the dedicated WebSocket roster run passed. Local Chrome clients used the unmodified release on loopback HTTP/WS for three- and four-player play, including a private ghost job. Native ENet and WebSocket suites cover 3–5 players. The nine-file itch.io archive is `build/release/YAKIN-Night-Shift-Web.zip`. See [README.md](README.md), [BROWSER.md](BROWSER.md) and [PLAYTEST.md](PLAYTEST.md).
+
+**Pending organizer verification:** Manually play all sizes and endings, check audio and presentation, test the hosted build through an approved live WSS endpoint, publish, and record the real browser showcase. No public tunnel or publication is implied by the local checks. Keep the following checklist for final sign-off.
+
 - Run every automated suite. Manually play complete matches with 3, 4 and 5 players, including browser multiplayer and native LAN fallback. Verify both human and both yokai victory paths, privacy, timers, ghost play and rematches. Fix critical bugs and retest.
 - Export the final Web build. Prepare an [itch.io HTML5 ZIP](https://itch.io/docs/creators/html5) with `index.html` at the archive root and every required export file at its expected relative path.
 - Publish on itch.io, or use GitHub Pages as the accepted alternative. Verify the hosted build against the live authoritative server. Document server availability, launch steps and browser connection instructions.
