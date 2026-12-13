@@ -6,7 +6,9 @@
 
 This document describes my vision for the complete game and the digital prototype developed during the semester. Unless otherwise stated, the core rules describe the current prototype. Sections marked **Planned** describe proposed additions to the full game, not features available in the current build.
 
-[Play the prototype](https://emihidaki.itch.io/yakin-night-shift) | [Source repository](https://github.com/emihidaki-12/eh236-it265-001-f2026) | [Studio homepage](./) | Presentation youtube video: https://youtu.be/B_pfGkbh_Bw 
+- Play prototype Itch.io -> https://emihidaki.itch.io/yakin-night-shift 
+- Repo link: https://github.com/emihidaki-12/eh236-it265-001-f2026 
+- Presentation youtube video: https://youtu.be/B_pfGkbh_Bw 
 
 ## Table of Contents
 
