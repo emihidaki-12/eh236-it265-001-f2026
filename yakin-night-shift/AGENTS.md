@@ -18,7 +18,7 @@
 
 **IT265 submission requirement:** “Record your digital prototype running in a browser. itch.io is preferred. GitHub Pages is also accepted.”
 
-Browser compatibility takes priority over optional artwork, sound and animation. Milestones 12–14 are planned. Milestone 11 supports native ENet matches with 3–5 players. Browser multiplayer is unverified.
+Browser compatibility takes priority over optional artwork, sound and animation. Milestone 12 supports dedicated WebSockets and native ENet. Three local Chrome clients completed a match over WS. Hosted HTTPS/WSS remains unverified. Milestones 13–14 are planned.
 
 These rules describe the intended game. See the development roadmap for implementation and testing status.
 
@@ -456,12 +456,11 @@ For Web, prefer [WebSocketMultiplayerPeer](https://docs.godotengine.org/en/stabl
 - Use a [single-threaded Web export](https://docs.godotengine.org/en/stable/tutorials/export/exporting_for_web.html) with the Compatibility renderer. Test browser loading, input, WebGL 2 availability, WSS reachability and reconnect errors in the intended hosting environment.
 - Prefer built-in Godot features and existing infrastructure. Avoid paid services, unnecessary dependencies, third-party matchmaking and external AI APIs.
 
-### Native host assumptions to remove in Milestone 12
+### Authority and leadership since Milestone 12
 
-- NetworkManager currently creates an ENet server with a slot reserved for its local player, registers peer 1, and deals a local role and tasks. Separate the server peer from the participant roster and permit up to five remote participants on a headless server.
-- The menu and meeting screen use server status for lobby controls. Assign a lobby leader separately and validate Start Game and Return to Lobby requests on the server.
-- NetworkManager, Meeting, PuzzleSessions and ShiftEvents special-case peer 1 for local requests, private replies, clues and acknowledgements. Route by registered player ID. Keep authoritative state independent of a local role, scene controls or a player's UI.
-- Retain native playing-host behavior as a separate launch mode. Replace ENet-specific connection creation and admission controls behind a shared interface, keeping match rules based on registered seats and living IDs.
+- Peer 1 is the authority. It plays only in ENet host mode. The dedicated WebSocket listener occupies no seat and has no private card. Route private replies to registered participants and guard local player UI accordingly.
+- The first registered participant leads the lobby. Validate Start and Return on the server. A departure interrupts play and leadership follows registration order among remaining players.
+- See [BROWSER.md](BROWSER.md) for local launch, export, secure deployment and test evidence. Keep the Web client single-threaded. Do not publish or expose a tunnel without approval.
 
 ### Host Responsibilities
 
@@ -574,7 +573,7 @@ For Milestone 11, update the title screen, lobby instructions, Ready prompts, ro
 
 ## 21. Development Roadmap
 
-Milestones 1–11 are implemented. Preserve their gameplay and automated coverage as the player count and transport change.
+Milestones 1–12 are implemented. Preserve their gameplay and automated coverage as the player count and transport change.
 
 ### Milestone 1 — Main Menu and LAN Lobby
 Completed and manually tested.
@@ -633,6 +632,7 @@ Implemented for native ENet. The match roster and real task target are fixed at 
 - Preserve role and task privacy, all victory paths, host timers, mandatory questions, ghost tasks, minigames, shift events and batched readiness. Verify that three-player matches can end after a single human elimination.
 
 ### Milestone 12 — Browser Multiplayer Compatibility
+Implemented and tested locally with three Chrome clients through victory and rematch setup. Automated native WebSocket and ENet tests cover 3–5 players. Verify hosted WSS before recording. Manual playtesting remains scheduled for Milestone 14.
 - Implement and verify the browser client and authoritative native or headless server described in Section 18. Retain native ENet regression coverage.
 - Provide a server launch method and document startup, required ports, WSS/TLS configuration, connection URL, lobby ownership and troubleshooting.
 - Create a single-threaded Compatibility Web export preset. Run automated integration checks with actual browser clients connecting to the server and completing gameplay through a synchronized ending. Exercise HTTPS/WSS, private data delivery, timeouts, disconnections and rematches.

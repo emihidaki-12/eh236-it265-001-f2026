@@ -92,7 +92,7 @@ func refresh() -> void:
 	submit.visible = picker.visible
 	submit.disabled = meeting.voted
 	picker.disabled = meeting.voted
-	lobby.visible = over and multiplayer.is_server()
+	lobby.visible = over and net.is_leader()
 	if changed:
 		message.clear()
 		roster.clear()
@@ -141,6 +141,6 @@ func refresh() -> void:
 			subtitle.text = meeting.finale.reason
 			if not meeting.finale.humans:
 				subtitle.text += " The night shift belongs to the supernatural."
-			if not multiplayer.is_server():
-				subtitle.text += "\nWaiting for the host to return to the lobby..."
+			if not net.is_leader():
+				subtitle.text += "\nWaiting for the leader to return to the lobby..."
 			discussion.text = "Today's Special: " + meeting.finale.food + "\n\n" + meeting.tally + "\n\n" + net.board.result

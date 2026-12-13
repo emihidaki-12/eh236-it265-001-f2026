@@ -1,5 +1,8 @@
 extends SceneTree
 # One ENet host, up to four registered clients, plus a connection probe.
+# Run with -- --websocket to repeat the same scenarios with a seatless server.
+var websocket := "--websocket" in OS.get_cmdline_user_args()
+var address := "ws://127.0.0.1:7101" if websocket else "127.0.0.1"
 var menus := []
 var by_id := {}
 var host
@@ -20,7 +23,7 @@ func check(condition: bool, message: String) -> void:
 
 
 func run() -> void:
-	for i in 6:
+	for i in (7 if websocket else 6):
 		var menu = preload("res://scenes/menus/main_menu.tscn").instantiate()
 		menu.name = "RosterTest" + str(i)
 		set_multiplayer(SceneMultiplayer.new(), NodePath("/root/" + str(menu.name)))
@@ -28,16 +31,20 @@ func run() -> void:
 		menus.append(menu)
 		menu.get_node("%Username").text = "Player" + str(i)
 	host = menus[0].network
+	if websocket:
+		menus.pop_front()
+		check(host.listen_websocket(7101) == OK, "Cannot open WebSocket test listener")
 	host.clock.durations.merge({"discussion": 110, "voting": 1200, "results": 100,
 		"task": 2000, "selection": 60, "response": 90}, true)
 	for count in range(1, 6):
 		size_now = count
-		menus[count - 1].get_node("%Host" if count == 1 else "%Join").pressed.emit()
+		menus[count - 1].get_node("%Address").text = address
+		menus[count - 1].get_node("%Host" if count == 1 and not websocket else "%Join").pressed.emit()
 		await create_timer(0.35).timeout
 		check(host.players.size() == count, "Lobby registration")
 		check(menus[0].get_node("%Start").disabled == (count < 3), "Start gate")
 		if count < 3:
-			host.start_game()
+			menus[0].network.start_game()
 			check(host.setup == null, "Underfilled start")
 			continue
 		if count == 5:
@@ -66,16 +73,18 @@ func run() -> void:
 	await create_timer(0.45).timeout
 	size_now = 3
 	await deal()
-	menus[2].network.leave()
+	menus[0 if websocket else 2].network.leave()
 	await create_timer(0.4).timeout
 	check(host.players.size() == 2 and not host.can_start() and host.board == null, "Disconnect recovery")
+	if websocket:
+		check(menus[1].network.is_leader() and not menus[2].network.is_leader(), "Leader succession")
 	print("FAIL" if failed else "PASS flexible roster, changing rematches and recovery")
 	quit(1 if failed else 0)
 
 
 func probe() -> void:
 	var extra = menus[5].network
-	extra.connect_lobby(false, "Late", "127.0.0.1")
+	extra.connect_lobby(false, "Late", address)
 	await create_timer(0.4).timeout
 	check(extra.players.is_empty() and extra.card.is_empty() and host.players.size() == size_now, "Extra join")
 	extra.leave()
@@ -85,12 +94,18 @@ func deal(check_lock := false) -> void:
 	by_id.clear()
 	for menu in menus.slice(0, size_now):
 		by_id[menu.multiplayer.get_unique_id()] = menu
-	menus[1].network.start_game()
+	if websocket:
+		menus[1].network._request_start.rpc_id(1)
+		await create_timer(0.10).timeout
+	else:
+		menus[1].network.start_game()
 	check(host.setup == null, "Client start")
-	host.start_game()
+	menus[0].network.start_game()
 	await create_timer(0.12).timeout
 	if check_lock:
 		await probe()
+	if websocket:
+		check(not host.players.has(1) and not host.turn_order.has(1) and host.card.is_empty() and host.my_tasks.is_empty(), "Server took a seat")
 	var roles: Dictionary = host.setup.roles
 	yokai = roles.find_key("Yokai")
 	customers = roles.keys().filter(func(id): return roles[id] == "Human Customer")
@@ -105,11 +120,11 @@ func deal(check_lock := false) -> void:
 		check(net.my_tasks.size() == 3 and net.required_tasks == target, "Task count")
 		check(id == 1 or net.setup == null, "Host-only state")
 		check(net.card.has("special") == (id != yokai), "Food visibility")
-		if id != 1:
+		if menu != menus[0]:
 			net.mark_ready()
 	await create_timer(0.1).timeout
 	check(host.board == null and host.ready_count == size_now - 1, "Early start")
-	host.mark_ready()
+	menus[0].network.mark_ready()
 	await create_timer(0.1).timeout
 	for menu in by_id.values():
 		check(menu.network.board.locations.size() == size_now, "Missing seat")
@@ -166,10 +181,14 @@ func result(reason: String, humans: bool) -> void:
 		var net = menu.network
 		check(net.meeting.phase == "over" and net.meeting.finale.get("humans") == humans, "Wrong team")
 		check(net.meeting.finale.get("reason", "").contains(reason), "Wrong reason: " + reason)
-		check(menu.meeting_view.lobby.visible == (net == host), "Host-only return")
-	menus[1].network.meeting.return_lobby()
+		check(menu.meeting_view.lobby.visible == (menu == menus[0]), "Host-only return")
+	if websocket:
+		menus[1].network.meeting._request_return.rpc_id(1, host.shift_id)
+		await create_timer(0.10).timeout
+	else:
+		menus[1].network.meeting.return_lobby()
 	check(host.meeting.phase == "over", "Unauthorized lobby return")
-	host.meeting.return_lobby()
+	menus[0].network.meeting.return_lobby()
 	await create_timer(0.13).timeout
 	check(host.match_size == 0 and host.required_tasks == 0 and host.players.size() == size_now, "Reset")
 

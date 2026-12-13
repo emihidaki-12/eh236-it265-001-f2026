@@ -15,6 +15,24 @@ var puzzle_view = preload("res://scripts/ui/puzzle_panel.gd").new()
 
 
 func _ready() -> void:
+	if not OS.has_feature("web") and "--ws-server" in OS.get_cmdline_user_args():
+		hide()
+		var error := network.listen_websocket()
+		if error != OK:
+			push_error("Cannot listen on TCP 7001: " + error_string(error))
+			get_tree().quit(1)
+		else:
+			print("Listening on ws://127.0.0.1:7001")
+		return
+
+	%Menu.get_node("AddressLabel").text = "Host IP or WebSocket URL (joining only)"
+	if OS.has_feature("web"):
+		%Host.hide()
+		%Exit.hide()
+		%Join.text = "Connect"
+		%Menu.get_node("AddressLabel").text = "WebSocket server URL"
+		%Address.text = JavaScriptBridge.eval("new URLSearchParams(location.search).get('server') || 'ws://127.0.0.1:7001'")
+		%Status.text = "3–5 players   /   Use wss:// on HTTPS pages."
 	add_child(notices)
 	network.events.notice.connect(notices.post)
 	$Center.add_child(meeting_view)
@@ -60,6 +78,8 @@ func _connect_lobby(hosting: bool) -> void:
 
 
 func _refresh() -> void:
+	if network.peer != null and multiplayer.is_server() and not network.players.has(network.SERVER):
+		return
 	notices.clear()
 	meeting_view.clear_screen()
 	board_view.clear_board()
@@ -70,19 +90,19 @@ func _refresh() -> void:
 	%Lobby.visible = count > 0
 	%Leave.visible = not %Menu.visible
 	%Leave.text = "Cancel" if count == 0 else "Disconnect"
-	%Start.visible = count > 0 and multiplayer.is_server()
+	%Start.visible = count > 0 and network.is_leader()
 	%Start.disabled = not network.can_start()
 	if count == 0:
 		if %Menu.visible:
 			%Username.grab_focus()
 		return
 
-	%Count.text = "LAN Lobby    %d / %d" % [count, network.CAPACITY]
+	%Count.text = "Lobby    %d / %d" % [count, network.CAPACITY]
 	var rows := PackedStringArray()
 	for id in network.players:
 		var label := str(network.players[id])
-		if id == network.SERVER:
-			label += "   (Host)"
+		if id == network.leader_id:
+			label += "   (Leader)"
 		if id == multiplayer.get_unique_id():
 			label += "   (You)"
 		rows.append(label)
@@ -90,11 +110,11 @@ func _refresh() -> void:
 		rows.append("—   Open slot")
 	%Roster.text = "\n".join(rows)
 	if count < network.MIN_PLAYERS:
-		%Status.text = "Waiting for players. Start with 3–5, including the host."
-	elif multiplayer.is_server():
+		%Status.text = "Waiting for players. Start with 3–5, including the leader."
+	elif network.is_leader():
 		%Status.text = "Start now or wait for more players. Starting locks the lobby." if count < network.CAPACITY else "Lobby full. Start Game locks the roster."
 	else:
-		%Status.text = "Waiting for the host to start. Joining closes at game start."
+		%Status.text = "Waiting for the leader to start. Joining closes at game start."
 
 
 func _on_ready_pressed() -> void:
@@ -103,7 +123,9 @@ func _on_ready_pressed() -> void:
 
 
 func _refresh_game() -> void:
-	# Swap the lobby for the game scene while keeping the same ENet connection.
+	if network.card.is_empty():
+		return  # A dedicated authority has no player view.
+	# Swap the lobby for the game scene while keeping the same multiplayer connection.
 	if network.meeting.phase == "over":
 		notices.clear()
 	if network.meeting.phase != "":

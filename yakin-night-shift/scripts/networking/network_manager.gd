@@ -30,7 +30,17 @@ var turn_order: Array = []
 var employee_id := 0
 var ready_count := 0
 var username := ""
-var peer: ENetMultiplayerPeer
+var peer: MultiplayerPeer
+# Dictionary insertion order follows successful registration. The server
+# participates only when the native LAN host registered its own seat.
+var leader_id: int:
+	get:
+		return 0 if players.is_empty() else players.keys()[0]
+
+
+func is_leader() -> bool:
+	return peer != null and not players.is_empty() and multiplayer.get_unique_id() == leader_id
+
 var timeout := Timer.new()
 
 
@@ -59,6 +69,25 @@ func _ready() -> void:
 	multiplayer.peer_disconnected.connect(_player_left)
 
 
+func listen_websocket(port := 7001) -> Error:
+	if OS.has_feature("web") or peer != null:
+		return ERR_UNAVAILABLE
+	var socket := WebSocketMultiplayerPeer.new()
+	var error := socket.create_server(port, "127.0.0.1")
+	if error == OK:
+		_attach_server(socket)
+	return error
+
+
+func _attach_server(listener: MultiplayerPeer) -> void:
+	peer = listener
+	# All game RPCs pass through authority, including private replies.
+	if multiplayer is SceneMultiplayer:
+		multiplayer.multiplayer_peer = null
+		multiplayer.server_relay = false
+	multiplayer.multiplayer_peer = peer
+
+
 func connect_lobby(hosting: bool, nickname: String, address: String) -> void:
 	if peer != null:
 		return
@@ -66,26 +95,36 @@ func connect_lobby(hosting: bool, nickname: String, address: String) -> void:
 	if username.is_empty():
 		status_changed.emit("Enter a username first.")
 		return
-	if not hosting and not address.is_valid_ip_address():
-		status_changed.emit("Enter a valid host IP address.")
-		return
-
-	peer = ENetMultiplayerPeer.new()
-	if hosting:
-		var error := peer.create_server(PORT, CAPACITY - 1)
-		if error != OK:
-			leave("Cannot host. Check whether UDP port 7000 is in use.")
+	var websocket := address.begins_with("ws://") or address.begins_with("wss://")
+	if OS.has_feature("web"):
+		if hosting or not websocket:
+			status_changed.emit("Enter a ws:// or wss:// server URL.")
 			return
-		# All game traffic goes through the host. Avoid relaying disconnects
-		# to other clients that may already be leaving in the same poll.
-		if multiplayer is SceneMultiplayer:
-			multiplayer.multiplayer_peer = null
-			multiplayer.server_relay = false
-		multiplayer.multiplayer_peer = peer
+		if JavaScriptBridge.eval("window.location.protocol") == "https:" and not address.begins_with("wss://"):
+			status_changed.emit("This page requires a secure wss:// server.")
+			return
+	if hosting:
+		var listener := ENetMultiplayerPeer.new()
+		if listener.create_server(PORT, CAPACITY - 1) != OK:
+			status_changed.emit("Cannot host. Check whether UDP port 7000 is in use.")
+			return
+		_attach_server(listener)
 		players[SERVER] = username
 		roster_changed.emit()
 	else:
-		if peer.create_client(address, PORT) != OK:
+		var error: Error
+		if websocket:
+			var socket := WebSocketMultiplayerPeer.new()
+			error = socket.create_client(address)
+			peer = socket
+		elif address.is_valid_ip_address():
+			var lan := ENetMultiplayerPeer.new()
+			error = lan.create_client(address, PORT)
+			peer = lan
+		else:
+			status_changed.emit("Enter a host IP or ws:// or wss:// URL.")
+			return
+		if error != OK:
 			leave("Could not connect. Check the host address.")
 			return
 		multiplayer.multiplayer_peer = peer
@@ -124,7 +163,7 @@ func _player_left(id: int) -> void:
 		_sync_after_leave.call_deferred(peer, shift_id, players.size())
 
 
-func _sync_after_leave(session: ENetMultiplayerPeer, shift: int, count: int) -> void:
+func _sync_after_leave(session: MultiplayerPeer, shift: int, count: int) -> void:
 	if peer == session and shift == shift_id and setup == null and players.size() == count:
 		_sync_lobby.rpc(players)
 
@@ -170,12 +209,27 @@ func _sync_lobby(roster: Dictionary) -> void:
 
 
 func can_start() -> bool:
-	return peer != null and multiplayer.is_server() and setup == null \
+	return is_leader() and turn_order.is_empty() \
 		and players.size() >= MIN_PLAYERS and players.size() <= CAPACITY
 
 
 func start_game() -> void:
 	if not can_start():
+		return
+	if multiplayer.is_server():
+		_begin_shift(SERVER)
+	else:
+		_request_start.rpc_id(SERVER)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_start() -> void:
+	if multiplayer.is_server():
+		_begin_shift(multiplayer.get_remote_sender_id())
+
+
+func _begin_shift(sender: int) -> void:
+	if sender != leader_id or setup != null or players.size() < MIN_PLAYERS or players.size() > CAPACITY:
 		return
 	peer.refuse_new_connections = true
 	shift_id += 1
@@ -186,7 +240,7 @@ func start_game() -> void:
 	for id in players:
 		if id != SERVER:
 			_receive_card.rpc_id(id, shift_id, setup.employee, setup.order, setup.tasks.required, setup.card_for(id))
-	_receive_card(shift_id, setup.employee, setup.order, setup.tasks.required, setup.card_for(SERVER))
+	_receive_card(shift_id, setup.employee, setup.order, setup.tasks.required, setup.card_for(SERVER) if players.has(SERVER) else {})
 
 
 @rpc("authority", "call_remote", "reliable")
@@ -236,11 +290,11 @@ func _sync_ready(count: int) -> void:
 
 
 func _connection_failed() -> void:
-	leave("Could not join. Check the IP. The lobby may be full or in a match.")
+	leave("Could not join. Check the server address. The lobby may be full or in a match.")
 
 
 func _lost_host() -> void:
-	leave("Disconnected from the host.")
+	leave("Disconnected from server." if not players.is_empty() else "Join refused. Check capacity and match status.")
 
 
 func leave(message := "Disconnected.") -> void:

@@ -178,7 +178,7 @@ func _resolve_haunt() -> void:
 func _haunt_result(victim: int, result: String) -> void:
 	net.board.locations.erase(victim)
 	net.board.result = result
-	net.board.cooldown = victim != 0 and net.card.role == "Yokai"
+	net.board.cooldown = victim != 0 and net.card.get("role", "") == "Yokai"
 	history.append(result)
 	if victim != 0:
 		net.events.notice.emit(result.replace("! ", "!\n"), false)
@@ -225,7 +225,22 @@ func _finish(humans: bool, reason: String, roles: Dictionary, food: String) -> v
 
 
 func return_lobby() -> void:
-	if multiplayer.is_server() and phase == "over":
+	if phase != "over" or not net.is_leader():
+		return
+	if multiplayer.is_server():
+		_return_if_leader(1, net.shift_id)
+	else:
+		_request_return.rpc_id(1, net.shift_id)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_return(shift: int) -> void:
+	if multiplayer.is_server():
+		_return_if_leader(multiplayer.get_remote_sender_id(), shift)
+
+
+func _return_if_leader(sender: int, shift: int) -> void:
+	if phase == "over" and sender == net.leader_id and shift == net.shift_id:
 		net._return_to_lobby()
 		net._publish()
 		net.status_changed.emit("Everyone is here! Ready for another shift.")
