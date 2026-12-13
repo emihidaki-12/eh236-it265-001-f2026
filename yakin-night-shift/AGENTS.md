@@ -18,7 +18,7 @@
 
 **IT265 submission requirement:** “Record your digital prototype running in a browser. itch.io is preferred. GitHub Pages is also accepted.”
 
-Browser compatibility takes priority over optional artwork, sound and animation. Milestone 12 supports dedicated WebSockets and native ENet. Three local Chrome clients completed a match over WS. Hosted HTTPS/WSS remains unverified. Milestones 13–14 are planned.
+Browser compatibility takes priority over optional artwork, sound and animation. Milestone 12 supports dedicated WebSockets and native ENet. Three local Chrome clients completed a match over WS. Hosted HTTPS/WSS remains unverified. Milestone 13 adds original pixel art, animation and sound. Milestone 14 remains planned.
 
 These rules describe the intended game. See the development roadmap for implementation and testing status.
 
@@ -573,7 +573,7 @@ For Milestone 11, update the title screen, lobby instructions, Ready prompts, ro
 
 ## 21. Development Roadmap
 
-Milestones 1–12 are implemented. Preserve their gameplay and automated coverage as the player count and transport change.
+Milestones 1–13 are implemented. Preserve their gameplay and automated coverage as the player count and transport change.
 
 ### Milestone 1 — Main Menu and LAN Lobby
 Completed and manually tested.
@@ -639,6 +639,10 @@ Implemented and tested locally with three Chrome clients through victory and rem
 - Record browser versions, deployment context and evidence. A native simulation, successful export, loaded page or connected lobby alone does not establish browser multiplayer support.
 
 ### Milestone 13 — Artwork, Sound and Animations
+Implemented. Original procedural art and synthesized effects live in `assets/`. The presentation uses a 1360 × 765 canvas with aspect-preserving scaling. Character styling uses public seat order and the employee ID. Show the actual yokai character only in the public finale. Keep puzzle feedback local, gate audio on interaction and preserve mute and volume.
+
+Run `tests/presentation_test.gd` alongside the previous suites for the seven panel bounds and sound checks. Three local Chrome clients completed a match and reached a fresh deal. The playable single-threaded export lives in `build/web/`. Browser screenshots are local test artifacts under `build/screenshots/`. Subjective sound review, manual playtesting and hosted WSS verification remain for Milestone 14.
+
 - Improve the title screen, store map, characters, minigames, interface and visual identity within the remaining time.
 - Prefer browser-compatible assets, efficient loading and responsive controls. Reduce optional art, audio or animation scope before compromising browser support.
 

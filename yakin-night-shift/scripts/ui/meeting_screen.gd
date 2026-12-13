@@ -1,6 +1,8 @@
 extends VBoxContainer
 
 const Store = preload("res://scripts/ui/store_map.gd")
+const Pixels = preload("res://assets/pixels.gd")
+var lineup := Pixels.new("", 68)
 var net
 var meeting
 var readiness = preload("res://scripts/ui/readiness.gd").new()
@@ -28,6 +30,8 @@ func bind(network) -> void:
 		add_child(label)
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		label.add_theme_color_override("font_color", Color("ffbad6"))
+	add_child(lineup)
+	lineup.hide()
 	timer.bind(net.clock)
 	add_child(timer)
 	add_child(readiness)
@@ -85,6 +89,21 @@ func refresh() -> void:
 	var voting := phase == "voting"
 	var round_no: int = net.board.round_number(net.match_size)
 	readiness.refresh(net.readiness, net.required_tasks)
+	lineup.visible = over
+	title.modulate = Color.WHITE
+	if over:
+		lineup.cast.clear()
+		for id in net.turn_order:
+			var style := Pixels.style_for(id, net.employee_id, net.turn_order)
+			lineup.cast.append(5 if meeting.finale.roles[id] == "Yokai" else style)
+		lineup.queue_redraw()
+		title.add_theme_color_override("font_color", Pixels.MINT if meeting.finale.humans else Pixels.PINK)
+		for panel in [roster, records, discussion]:
+			panel.get_theme_stylebox("normal").bg_color = Color("23404c") if meeting.finale.humans else Color("592849")
+	else:
+		title.add_theme_color_override("font_color", Pixels.PINK)
+		for panel in [roster, records, discussion]:
+			panel.get_theme_stylebox("normal").bg_color = Pixels.PLUM
 	timer.visible = not over
 	message.visible = phase == "discussion" and alive
 	send.visible = message.visible
@@ -116,7 +135,7 @@ func refresh() -> void:
 				picker.add_icon_item(ImageTexture.create_from_image(swatch), net.players[id], id)
 		records.text = "PUBLIC HISTORY\n\n" + "\n\n".join(meeting.history)
 		for entry in net.board.questions.history:
-			records.add_text("\n\nR%d   %s → %s\n%s\n%s" % [entry.round, entry.asker, entry.respondent, entry.question, entry.answer])
+			records.add_text("\n\nR%d   %s to %s\n%s\n%s" % [entry.round, entry.asker, entry.respondent, entry.question, entry.answer])
 		records.scroll_to_line(maxi(0, records.get_line_count() - 8))
 	discussion.text = "DISCUSSION\n\n" + "\n".join(meeting.chat)
 	match phase:

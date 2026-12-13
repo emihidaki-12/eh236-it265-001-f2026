@@ -14,6 +14,13 @@ var notices = preload("res://scripts/ui/shift_notices.gd").new()
 var puzzle_view = preload("res://scripts/ui/puzzle_panel.gd").new()
 
 
+const Pixels = preload("res://assets/pixels.gd")
+var shop = preload("res://assets/storefront.gd").new()
+var audio = preload("res://assets/sound.gd").new()
+var preview := Pixels.new("", 66)
+var portrait := Pixels.new("", 66)
+
+
 func _ready() -> void:
 	if not OS.has_feature("web") and "--ws-server" in OS.get_cmdline_user_args():
 		hide()
@@ -25,6 +32,21 @@ func _ready() -> void:
 			print("Listening on ws://127.0.0.1:7001")
 		return
 
+	color = Pixels.INK
+	add_child(shop)
+	move_child(shop, 0)
+	$Center.offset_left = 720
+	%Lobby.add_child(preview)
+	%Lobby.move_child(preview, 1)
+	%Game.add_child(portrait)
+	%Game.move_child(portrait, 1)
+	$Center/Card/Content/Studio.text = "K O N B I N I   S T U D I O"
+	$Center/Card/Content/Studio.modulate = Pixels.MINT
+	%Count.modulate = Pixels.GOLD
+	%Roster.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	%Roster.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	add_child(audio)
+	audio.bind(network)
 	%Menu.get_node("AddressLabel").text = "Host IP or WebSocket URL (joining only)"
 	if OS.has_feature("web"):
 		%Host.hide()
@@ -43,9 +65,9 @@ func _ready() -> void:
 	board_view.bind(network)
 	$Center.add_child(puzzle_view)
 	puzzle_view.bind(network.puzzles)
-	$Center/Card.add_theme_stylebox_override("panel", _box("412953", 26))
+	$Center/Card.add_theme_stylebox_override("panel", _box("493458", 24))
 	for button in [board_view.get_node("Panel/Binary/Yes"), board_view.get_node("Panel/Binary/No"), board_view.get_node("Panel/Job/Travel"), puzzle_view.skip, meeting_view.send, meeting_view.submit, meeting_view.lobby, meeting_view.leave, %Host, %Join, %Start, %Leave, %Exit, %Game.get_node("Ready"), board_view.get_node("Panel/Night/Pass"), board_view.get_node("Panel/Night/Haunt"), board_view.get_node("Panel/Ask"), board_view.get_node("Panel/Submit"), board_view.get_node("Panel/Stay"), board_view.get_node("Panel/Leave")]:
-		button.add_theme_stylebox_override("normal", _box("ffbad6", 10))
+		button.add_theme_stylebox_override("normal", _box("ffb9d7", 9))
 		button.add_theme_stylebox_override("hover", _box("ffe0ee", 10))
 		button.add_theme_stylebox_override("pressed", _box("d99cce", 10))
 		for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
@@ -68,7 +90,13 @@ func _ready() -> void:
 func _box(hex: String, padding: int) -> StyleBoxFlat:
 	var box := StyleBoxFlat.new()
 	box.bg_color = Color(hex)
-	box.set_corner_radius_all(padding)
+	box.set_corner_radius_all(8)
+	box.shadow_size = 4
+	box.shadow_offset = Vector2(0, 3)
+	box.shadow_color = Color("130b2244")
+	if padding == 24:
+		box.set_border_width_all(3)
+		box.border_color = Pixels.PINK
 	box.set_content_margin_all(padding)
 	return box
 
@@ -84,6 +112,8 @@ func _refresh() -> void:
 	meeting_view.clear_screen()
 	board_view.clear_board()
 	$Center/Card.show()
+	shop.show()
+	$Center.offset_left = 720
 	%Game.clear_game()
 	var count := network.players.size()
 	%Menu.visible = network.peer == null
@@ -97,6 +127,8 @@ func _refresh() -> void:
 			%Username.grab_focus()
 		return
 
+	preview.cast = [1, 2, 3, 4, 0].slice(0, count)
+	preview.queue_redraw()
 	%Count.text = "Lobby    %d / %d" % [count, network.CAPACITY]
 	var rows := PackedStringArray()
 	for id in network.players:
@@ -126,6 +158,9 @@ func _refresh_game() -> void:
 	if network.card.is_empty():
 		return  # A dedicated authority has no player view.
 	# Swap the lobby for the game scene while keeping the same multiplayer connection.
+	if network.board != null:
+		shop.hide()
+		$Center.offset_left = 0
 	if network.meeting.phase == "over":
 		notices.clear()
 	if network.meeting.phase != "":
@@ -135,6 +170,8 @@ func _refresh_game() -> void:
 	meeting_view.hide()
 	if not %Game.visible:
 		%Lobby.hide()
+		portrait.cast = [Pixels.style_for(multiplayer.get_unique_id(), network.employee_id, network.turn_order)]
+		portrait.queue_redraw()
 		%Game.reveal(network.card, network.players[network.employee_id])
 	if network.board != null:
 		$Center/Card.hide()

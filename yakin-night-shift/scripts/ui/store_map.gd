@@ -15,6 +15,20 @@ const ROOMS := {
 const COLORS := [Color("ff93ab"), Color("78dfde"), Color("ffc867"), Color("baadff"), Color("acdf80")]
 const INK := Color("392448")
 const MINT := Color("a0f6d2")
+const Art = preload("res://assets/pixels.gd")
+var past := {}
+var moved_at := {}
+var active := 0
+var elapsed := 0.0
+
+
+func _process(delta: float) -> void:
+	elapsed += delta
+	if elapsed >= 0.12 and is_visible_in_tree():
+		elapsed = 0
+		queue_redraw()
+
+
 var valid := []
 var positions := {}
 var names := {}
@@ -33,7 +47,12 @@ func refresh(net, me: int) -> void:
 	employee = net.employee_id
 	names = net.players
 	order = net.turn_order
+	active = net.active_id()
+	for id in net.board.locations:
+		if positions.has(id) and past.get(id) != net.board.locations[id]:
+			moved_at[id] = Time.get_ticks_msec()
 	positions = net.board.locations
+	past = positions.duplicate()
 	valid = net.board.destinations(me, employee) if me == net.active_id() else []
 	queue_redraw()
 
@@ -53,7 +72,12 @@ func _draw() -> void:
 	for room in ROOMS:
 		var rect: Rect2 = ROOMS[room]
 		var floor_color := Color("f9e5db") if rect.position.y > 0 else Color("e1d8f4")
-		draw_rect(rect.grow(-3), MINT if room in valid else floor_color)
+		draw_rect(rect.grow(-3), Art.MINT if room in valid else floor_color)
+		for y in range(36, 160, 24):
+			for tile in range(10, int(rect.size.x) - 42, 48):
+				draw_rect(Rect2(rect.position + Vector2(tile + (y % 48) * 0.5, y), Vector2(22, 22)), Color("ffffff38"))
+		if room in valid:
+			draw_rect(rect.grow(-5), Color("35bc9b"), false, 5)
 		for x in range(24, int(rect.size.x), 24):
 			draw_line(rect.position + Vector2(x, 4), rect.position + Vector2(x, 178), Color("130b3610"))
 		draw_rect(Rect2(rect.position + Vector2(7, 7), Vector2(238, 25)), INK)
@@ -62,7 +86,9 @@ func _draw() -> void:
 			var pin := rect.position + Vector2(231, 19)
 			draw_circle(pin, 10, Color("ffdb50"))
 			_text("!", pin + Vector2(-2, 5), 15, INK)
-		_fixtures(room, rect.position + Vector2(185, 41))
+		Art.fixture(self, room, rect.position + Vector2(182, 45), 2)
+		if room == "Entrance":
+			_doors(rect.position + Vector2(270, 22))
 		var slot := 0
 		for i in order.size():
 			var id: int = order[i]
@@ -88,60 +114,34 @@ func _token(p: Vector2, id: int, index: int) -> void:
 	var color: Color = COLORS[index]
 	if id == local_id:
 		draw_rect(Rect2(p - Vector2(14, 13), Vector2(173, 26)), Color("fffa94"))
-	draw_circle(p, 12, INK)
-	draw_circle(p, 10, color)
-	for x in [-4, 4]:
-		draw_circle(p + Vector2(x, 1), 1.6, INK)
-	if id == employee:
-		draw_rect(Rect2(p - Vector2(10, 9), Vector2(20, 5)), INK)
+	var age: int = Time.get_ticks_msec() - moved_at.get(id, -1000)
+	var step := maxf(0.0, 1.0 - age / 360.0)
+	var bob := roundf(sin(Time.get_ticks_msec() * 0.004 + index))
+	if active == id:
+		draw_rect(Rect2(p + Vector2(14, -11), Vector2(144, 22)), Art.PINK)
+	draw_rect(Rect2(p + Vector2(14, -10), Vector2(3, 20)), color)
+	Art.avatar(self, p + Vector2(-12 + 16 * step, -13 + bob), Art.style_for(id, employee, order), 1.75)
 	var label: String = names[id]
 	if id == employee:
 		label = "EMP " + label
 	var font := ThemeDB.fallback_font
 	var width := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
-	draw_set_transform(p + Vector2(16, 5), 0, Vector2(minf(1, 141 / maxf(width, 1)), 1))
+	draw_set_transform(p + Vector2(20, 5), 0, Vector2(minf(1, 136 / maxf(width, 1)), 1))
 	_text(label, Vector2.ZERO, 14, INK)
 	draw_set_transform(Vector2.ZERO)
 
 
-func _fixtures(room: String, p: Vector2) -> void:
-	match room:
-		"Snack Aisles", "Drinks Section":
-			for shelf in 4:
-				var corner := p + Vector2(0, shelf * 31)
-				draw_rect(Rect2(corner, Vector2(54, 28)), Color("81c2de") if room == "Drinks Section" else Color("b48880"))
-				for item in 4:
-					var box := corner + Vector2(4 + 12 * item, 6)
-					draw_rect(Rect2(box, Vector2(9, 17)), COLORS[(item + shelf) % 5])
-					draw_rect(Rect2(box + Vector2(1, 6), Vector2(7, 4)), Color.WHITE)
-			if room == "Drinks Section":
-				draw_rect(Rect2(p, Vector2(54, 122)), INK, false, 3)
-				draw_rect(Rect2(p + Vector2(2, 48), Vector2(4, 25)), Color.WHITE)
-		"Checkout":
-			draw_rect(Rect2(p, Vector2(51, 120)), Color("d99395"))
-			draw_rect(Rect2(p + Vector2(4, 9), Vector2(43, 32)), INK)
-			_text("POS", p + Vector2(11, 30), 13, MINT)
-			for i in 3:
-				draw_circle(p + Vector2(25, 59 + i * 21), 9, Color("ffda91"))
-		"Storage Room", "Staff Room":
-			for i in 3:
-				var box := p + Vector2(0, i * 39)
-				draw_rect(Rect2(box, Vector2(48, 36)), Color("d7af87") if room == "Storage Room" else Color("afa0cd"))
-				draw_rect(Rect2(box + Vector2(18, 3), Vector2(12, 6)), Color.WHITE)
-		"Restroom":
-			draw_rect(Rect2(p, Vector2(48, 25)), Color.WHITE)
-			draw_circle(p + Vector2(24, 42), 22, Color.WHITE)
-			draw_circle(p + Vector2(24, 42), 14, Color("96d9ee"))
-			_text("WC", p + Vector2(9, 91), 16, INK)
-		"Entrance":
-			# Striped shop sign and glass sliding doors.
-			var sign := p + Vector2(90, 7)
-			draw_rect(Rect2(sign, Vector2(204, 56)), INK)
-			for i in 3:
-				draw_rect(Rect2(sign + Vector2(0, i * 5), Vector2(204, 5)), COLORS[i])
-			_text("YAKIN    /    24H", sign + Vector2(28, 43), 19, Color.WHITE)
-			for i in 2:
-				var door := Rect2(sign + Vector2(i * 103, 63), Vector2(101, 65))
-				draw_rect(door, Color("a6dae9"))
-				draw_rect(door, INK, false, 3)
-				draw_line(door.position + Vector2(0, 35), door.position + Vector2(100, 35), Color.WHITE, 6)
+func _doors(p: Vector2) -> void:
+	draw_set_transform(p, 0, Vector2(2, 2))
+	Art.box(self, 0, 0, 130, 72, INK)
+	for i in 2:
+		var x := 3 + i * 64
+		Art.box(self, x, 19, 60, 50, Art.BLUE)
+		Art.box(self, x + 7, 19, 5, 50, Color("ffffff55"))
+		Art.box(self, x, 42, 60, 5, Art.MILK)
+		Art.box(self, x, 46, 60, 2, Art.ROSE)
+		Art.box(self, 58 + i * 11, 36, 3, 19, INK)
+	draw_set_transform(Vector2.ZERO)
+	_text("Y A K I N     /     OPEN  24H", p + Vector2(28, 25), 16, Art.PINK)
+	Art.fixture(self, "Drinks Section", p + Vector2(305, 4), 3)
+	Art.fixture(self, "Snack Aisles", p + Vector2(393, 4), 3)

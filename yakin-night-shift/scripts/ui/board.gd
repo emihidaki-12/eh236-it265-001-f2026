@@ -9,6 +9,20 @@ var displayed := 0
 
 
 func bind(net) -> void:
+	var spirit = preload("res://assets/pixels.gd").new("blackout", 70)
+	$Map/Store/Dark.add_child(spirit)
+	spirit.set_anchors_preset(Control.PRESET_CENTER)
+	spirit.position = Vector2(378, 156)
+	for label in [$Map/Logs/History, $Map/Logs/Tasks]:
+		var surface := StyleBoxFlat.new()
+		surface.bg_color = Color("493458")
+		surface.set_content_margin_all(4)
+		surface.set_corner_radius_all(6)
+		label.add_theme_stylebox_override("normal", surface)
+		label.custom_minimum_size.y = 94
+		label.add_theme_constant_override("line_separation", 0)
+	$Panel/Order.add_theme_constant_override("line_spacing", 2)
+	$Panel/Hint.add_theme_color_override("font_color", Color("ffe29a"))
 	var timer = preload("res://scripts/ui/countdown.gd").new()
 	timer.bind(net.clock)
 	$Panel.add_child(timer)
@@ -149,14 +163,20 @@ func _update_questions(net, me: int, mine: bool) -> void:
 	# Plain text prevents player input from changing history formatting.
 	while displayed < q.history.size():
 		var entry: Dictionary = q.history[displayed]
-		$Map/Logs/History.add_text("Round %d   /   %s → %s     %s\n%s\n\n" % [
+		$Map/Logs/History.add_text("Round %d   /   %s to %s     %s\n%s\n\n" % [
 			entry.round, entry.asker, entry.respondent, entry.question, entry.answer])
 		displayed += 1
 
 
 func _refresh_night(net, me: int) -> void:
 	var state = net.board
-	$Map/Store/Dark.visible = state.blackout
+	var dark: ColorRect = $Map/Store/Dark
+	if state.blackout and not dark.visible:
+		var flicker := dark.create_tween()
+		dark.modulate.a = 0.3
+		for opacity in [0.85, 0.52, 1.0]:
+			flicker.tween_property(dark, "modulate:a", opacity, 0.15)
+	dark.visible = state.blackout
 	$Panel/Night.visible = state.blackout
 	$Panel/Stay.visible = net.clock.phase == "movement"
 	$Panel/Stay.disabled = state.blackout or $Panel/Stay.disabled
