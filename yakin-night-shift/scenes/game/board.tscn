@@ -108,6 +108,20 @@ autowrap_mode = 2
 theme_override_font_sizes/font_size = 20
 theme_override_colors/font_color = Color(0.65, 1, 0.88, 1)
 
+[node name="Binary" type="HBoxContainer" parent="Panel"]
+visible = false
+layout_mode = 2
+
+[node name="Yes" type="Button" parent="Panel/Binary"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Yes"
+
+[node name="No" type="Button" parent="Panel/Binary"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "No"
+
 [node name="Answer" type="LineEdit" parent="Panel"]
 layout_mode = 2
 placeholder_text = "Public answer (150 characters)"

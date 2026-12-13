@@ -27,6 +27,7 @@ var timeout := Timer.new()
 
 
 var puzzles = preload("res://scripts/networking/puzzle_sessions.gd").new()
+var events = preload("res://scripts/managers/shift_events.gd").new()
 var clock = preload("res://scripts/managers/phase_clock.gd").new()
 var meeting = preload("res://scripts/networking/meeting.gd").new()
 
@@ -34,6 +35,8 @@ var meeting = preload("res://scripts/networking/meeting.gd").new()
 func _ready() -> void:
 	puzzles.name = "Puzzles"
 	add_child(puzzles)
+	events.name = "ShiftEvents"
+	add_child(events)
 	clock.name = "PhaseClock"
 	add_child(clock)
 	clock.expired.connect(_expire_phase)
@@ -113,6 +116,7 @@ func _return_to_lobby() -> void:
 
 func _clear_game() -> void:
 	puzzles.reset()
+	events.reset()
 	clock.reset()
 	meeting.reset()
 	board = null
@@ -183,7 +187,8 @@ func _record_ready(id: int, shift: int) -> void:
 		return
 	setup.ready_players[id] = true
 	if setup.ready_players.size() == CAPACITY:
-		clock.start("movement")
+		events.begin_round(1)
+		clock.start("movement", events.factor("movement"))
 	_sync_ready.rpc(setup.ready_players.size())
 
 
@@ -265,7 +270,7 @@ func _confirm_move(id: int, room: String) -> void:
 	board.locations[id] = room
 	board.moved = true
 	if setup.tasks.pending(id, room):
-		clock.start("task")
+		clock.start("task", events.factor("task"))
 		_publish_board()
 		puzzles.start_living(id, room)
 	else:
@@ -295,7 +300,7 @@ func _finish_turn() -> void:
 		return
 	board.turn = next
 	board.moved = false
-	clock.start("movement")
+	clock.start("movement", events.factor("movement"))
 	_publish_board()
 
 
@@ -305,6 +310,7 @@ func _expire_phase(stage: String) -> void:
 	var id := active_id()
 	match stage:
 		"movement":
+			events.penalty(id, "Movement timeout")
 			var room: String = board.locations[id]
 			if board.must_leave(id):
 				room = board.destinations(id, employee_id).front()
@@ -315,6 +321,7 @@ func _expire_phase(stage: String) -> void:
 		"selection":
 			_draw_question(board.questions.eligible(board, id).pick_random())
 		"response":
+			events.penalty(board.questions.target, "Response timeout")
 			_record_answer.rpc("No Response")
 			_finish_turn()
 		"blackout":
@@ -361,8 +368,9 @@ func _try_ask(sender: int, shift: int, serial: int, target: int) -> void:
 
 
 func _draw_question(target: int) -> void:
-	clock.start("response")
-	_show_question.rpc(target, board.questions.CARDS.pick_random())
+	clock.start("response", events.factor("response"))
+	var cards: Array = events.YES_NO if events.current == events.BINARY else board.questions.CARDS
+	_show_question.rpc(target, cards.pick_random())
 
 
 @rpc("authority", "call_local", "reliable")
@@ -391,6 +399,8 @@ func _try_answer(sender: int, shift: int, serial: int, text: String) -> void:
 		return
 	if not clock.accepts("response") or sender != board.questions.target or not board.questions.valid_answer(text):
 		return
+	if events.current == events.BINARY and text not in ["Yes", "No"]:
+		return
 	# Player text is public. Keep each entry on its own lines.
 	_record_answer.rpc(text.strip_edges().replace("\n", " ").replace("\r", " "))
 	_finish_turn()
@@ -413,6 +423,8 @@ func _next_living(serial: int) -> int:
 
 @rpc("authority", "call_local", "reliable")
 func _lights_out() -> void:
+	events.current = ""
+	events.clue = ""
 	board.blackout = true
 	board.submitted = false
 	game_changed.emit()
@@ -458,7 +470,8 @@ func _choice_saved(_haunted: bool) -> void:
 
 func resume_round(next_round: int) -> void:
 	if multiplayer.is_server() and meeting.phase == "results":
-		clock.start("movement")
+		events.begin_round(board.round_number(CAPACITY) + 1)
+		clock.start("movement", events.factor("movement"))
 		_lights_on.rpc(_next_living(next_round))
 
 

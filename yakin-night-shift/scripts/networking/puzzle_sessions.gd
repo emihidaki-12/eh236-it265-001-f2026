@@ -119,6 +119,7 @@ func _accept(player: int, shift: int, token: int, rev: int, value: int, skip: bo
 
 func expire(player: int) -> void:
 	if attempts.erase(player):
+		net.events.penalty(player, "Task timeout")
 		_notify(player, {}, "Time up • still pending")
 
 

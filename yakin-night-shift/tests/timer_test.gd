@@ -61,7 +61,7 @@ func run() -> void:
 				check(host.board.locations[actor] == "Staff Room", "Move before deadline")
 			else:
 				by_id[actor].network.stay()
-				await create_timer(0.51).timeout
+				await create_timer(host.clock.remaining / 1000.0 + 0.1).timeout
 				check(host.board.locations[actor] == "Checkout", "Forced exit")
 			check(host.board.turn != serial or host.board.blackout, "Solo question")
 		else:
@@ -79,7 +79,7 @@ func run() -> void:
 				host._try_answer(target, host.shift_id, serial, "Late")
 				await create_timer(0.08).timeout
 			else:
-				await create_timer(0.3).timeout
+				await create_timer(host.clock.remaining / 1000.0 + 0.06).timeout
 			by_id[target].network.submit_answer("Late again")
 			for menu in menus:
 				var q = menu.network.board.questions

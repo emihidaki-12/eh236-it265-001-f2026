@@ -10,10 +10,13 @@ var board_view = preload("res://scenes/game/board.tscn").instantiate()
 var meeting_view = preload("res://scripts/ui/meeting_screen.gd").new()
 
 
+var notices = preload("res://scripts/ui/shift_notices.gd").new()
 var puzzle_view = preload("res://scripts/ui/puzzle_panel.gd").new()
 
 
 func _ready() -> void:
+	add_child(notices)
+	network.events.notice.connect(notices.post)
 	$Center.add_child(meeting_view)
 	meeting_view.hide()
 	meeting_view.bind(network)
@@ -23,7 +26,7 @@ func _ready() -> void:
 	$Center.add_child(puzzle_view)
 	puzzle_view.bind(network.puzzles)
 	$Center/Card.add_theme_stylebox_override("panel", _box("412953", 26))
-	for button in [board_view.get_node("Panel/Job/Travel"), puzzle_view.skip, meeting_view.send, meeting_view.submit, meeting_view.lobby, meeting_view.leave, %Host, %Join, %Start, %Leave, %Exit, %Game.get_node("Ready"), board_view.get_node("Panel/Night/Pass"), board_view.get_node("Panel/Night/Haunt"), board_view.get_node("Panel/Ask"), board_view.get_node("Panel/Submit"), board_view.get_node("Panel/Stay"), board_view.get_node("Panel/Leave")]:
+	for button in [board_view.get_node("Panel/Binary/Yes"), board_view.get_node("Panel/Binary/No"), board_view.get_node("Panel/Job/Travel"), puzzle_view.skip, meeting_view.send, meeting_view.submit, meeting_view.lobby, meeting_view.leave, %Host, %Join, %Start, %Leave, %Exit, %Game.get_node("Ready"), board_view.get_node("Panel/Night/Pass"), board_view.get_node("Panel/Night/Haunt"), board_view.get_node("Panel/Ask"), board_view.get_node("Panel/Submit"), board_view.get_node("Panel/Stay"), board_view.get_node("Panel/Leave")]:
 		button.add_theme_stylebox_override("normal", _box("ffbad6", 10))
 		button.add_theme_stylebox_override("hover", _box("ffe0ee", 10))
 		button.add_theme_stylebox_override("pressed", _box("d99cce", 10))
@@ -57,6 +60,7 @@ func _connect_lobby(hosting: bool) -> void:
 
 
 func _refresh() -> void:
+	notices.clear()
 	meeting_view.clear_screen()
 	board_view.clear_board()
 	$Center/Card.show()
@@ -98,6 +102,8 @@ func _on_ready_pressed() -> void:
 
 func _refresh_game() -> void:
 	# Swap the lobby for the game scene while keeping the same ENet connection.
+	if network.meeting.phase == "over":
+		notices.clear()
 	if network.meeting.phase != "":
 		board_view.hide()
 		meeting_view.refresh()

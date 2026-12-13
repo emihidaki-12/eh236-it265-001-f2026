@@ -13,10 +13,10 @@ var duration := 0
 var remaining := 0
 
 
-func start(stage: String) -> void:
+func start(stage: String, factor := 1.0) -> void:
 	if not multiplayer.is_server():
 		return
-	var length: int = durations[stage]
+	var length := maxi(1, roundi(durations[stage] * factor))
 	deadline = Time.get_ticks_msec() + length
 	_sync.rpc(stage, length, length)
 

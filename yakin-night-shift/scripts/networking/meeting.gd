@@ -180,6 +180,8 @@ func _haunt_result(victim: int, result: String) -> void:
 	net.board.result = result
 	net.board.cooldown = victim != 0 and net.card.role == "Yokai"
 	history.append(result)
+	if victim != 0:
+		net.events.notice.emit(result.replace("! ", "!\n"), false)
 
 
 func check_victory() -> bool:
@@ -214,6 +216,7 @@ func check_victory() -> bool:
 func _finish(humans: bool, reason: String, roles: Dictionary, food: String) -> void:
 	net.puzzles.reset()
 	net.clock.reset()
+	net.events.reset()
 	phase = "over"
 	net.board.questions.target = 0
 	net.board.questions.prompt = ""

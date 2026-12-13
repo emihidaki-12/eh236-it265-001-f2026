@@ -136,7 +136,7 @@ func run() -> void:
 			var target: int = host.board.questions.eligible(host.board, actor).front()
 			net.ask_question(target)
 			await create_timer(0.08).timeout
-			by_id[target].network.submit_answer("Sweet")
+			by_id[target].network.submit_answer("Yes" if host.events.current == host.events.BINARY else "Sweet")
 			await create_timer(0.08).timeout
 		if host.board.blackout:
 			published = credited

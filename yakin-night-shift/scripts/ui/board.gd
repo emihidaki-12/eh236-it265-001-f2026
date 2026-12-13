@@ -28,6 +28,8 @@ func bind(net) -> void:
 		net.submit_blackout($Panel/Night/Targets.get_selected_id())
 	)
 	$Panel/Ask.pressed.connect(_ask.bind(net))
+	$Panel/Binary/Yes.pressed.connect(net.submit_answer.bind("Yes"))
+	$Panel/Binary/No.pressed.connect(net.submit_answer.bind("No"))
 	$Panel/Submit.pressed.connect(_submit.bind(net))
 	$Panel/Answer.text_changed.connect(func(value: String):
 		$Panel/Submit.disabled = value.strip_edges().is_empty()
@@ -42,7 +44,11 @@ func refresh(net) -> void:
 	var active: int = net.active_id()
 	var mine := active == me
 	var state = net.board
-	$Panel/Heading.text = "YAKIN   /   Round %d" % state.round_number(net.CAPACITY)
+	var event: String = net.events.current
+	var title := "YAKIN" if event.is_empty() else event
+	$Panel/Heading.text = "R%d  /  %s" % [state.round_number(net.CAPACITY), title]
+	$Panel/Heading.add_theme_font_size_override("font_size", 20)
+	$Panel/Heading.tooltip_text = net.events.DESCRIPTIONS.get(event, "")
 	$Panel/Active.text = "Active: " + net.players.get(active, "")
 	var rows := PackedStringArray(["TURN ORDER"])
 	for i in net.turn_order.size():
@@ -59,6 +65,8 @@ func refresh(net) -> void:
 	$Panel/Private.text = "Your role: " + net.card.role
 	if net.card.has("special"):
 		$Panel/Private.text += "\nToday's Special: " + net.card.special
+	if not net.events.clue.is_empty():
+		$Panel/Private.text += "\n" + net.events.clue
 	$Panel/Location.text = "Location: " + state.locations[me] if state.locations.has(me) else "Eliminated  /  Spectating"
 	$Panel/Stay.disabled = not mine or state.moved or state.must_leave(me)
 	if not mine:
@@ -118,15 +126,19 @@ func _update_questions(net, me: int, mine: bool) -> void:
 	$Panel/Ask.text = "Ask Question" if $Panel/Target.visible else "No one nearby"
 	$Panel/Card.visible = pending
 	$Panel/Card.text = q.prompt
-	$Panel/Answer.visible = answering
-	$Panel/Submit.visible = answering
+	var binary: bool = net.events.current == net.events.BINARY
+	$Panel/Binary.visible = answering and binary
+	$Panel/Answer.visible = answering and not binary
+	$Panel/Submit.visible = answering and not binary
 	if not answering:
 		$Panel/Submit.disabled = true
 		$Panel/Answer.clear()
 	if pending:
 		$Panel/Stay.disabled = true
 		$Panel/Hint.text = "Waiting for answer from " + net.players[q.target]
-		if answering:
+		if answering and binary:
+			$Panel/Hint.text = "Choose Yes or No. Your answer is public."
+		elif answering:
 			$Panel/Hint.text = "Your answer will be public. Avoid naming the special."
 			$Panel/Answer.grab_focus()
 	elif can_ask:

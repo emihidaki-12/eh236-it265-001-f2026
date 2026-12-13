@@ -7,20 +7,24 @@
 - **Developer:** Emi Hidaki
 - **Course:** IT265 — Game Architecture and Design
 - **Genre:** Social deduction, strategy, supernatural comedy
-- **Platform:** Windows PC
+- **Platform:** Web browser (required for submission) and Windows PC (native fallback)
 - **Game engine:** Godot 4.8
 - **Programming language:** GDScript
 - **Renderer:** GL Compatibility
 - **Game style:** 2D top-down
-- **Multiplayer:** Turn-based LAN multiplayer
-- **Number of players:** 5
-- **Networking:** Godot ENet multiplayer API
+- **Multiplayer:** Turn-based multiplayer
+- **Number of players:** 3–5 per match
+- **Networking:** Godot MultiplayerAPI with browser WebSocket clients and native ENet LAN fallback
+
+**IT265 submission requirement:** “Record your digital prototype running in a browser. itch.io is preferred. GitHub Pages is also accepted.”
+
+Browser compatibility takes priority over optional artwork, sound and animation. Milestones 11–14 are plans. The implemented baseline through Milestone 10 uses a native five-player ENet lobby. Browser multiplayer is unverified.
 
 These rules describe the intended game. See the development roadmap for implementation and testing status.
 
 ## 2. Core Game Concept
 
-YAKIN: Night Shift is a five-player, 2D, turn-based LAN multiplayer social deduction game set inside a Japanese convenience store.
+YAKIN: Night Shift is a 2D, turn-based multiplayer social deduction game for 3–5 players set inside a Japanese convenience store.
 
 The game combines:
 
@@ -50,7 +54,7 @@ The digital prototype is based on the physical board game developed throughout t
 - Can vote but cannot be voted out. Has no tie-breaking power.
 - Must survive and help identify the yokai.
 
-### Human Customers (3 players)
+### Human Customers (1–3 players)
 
 - Their identities remain private.
 
@@ -106,7 +110,7 @@ The game takes place inside a Japanese convenience store with seven areas:
 
 The staff room is restricted to the employee and is protected from yokai attacks.
 
-Use bidirectional connections between areas. The employee starts at Checkout and all four customers start at Entrance.
+Use bidirectional connections between areas. The employee starts at Checkout and all other players start at Entrance.
 
 Players select a connected area and their character moves to that location.
 
@@ -114,32 +118,40 @@ The exact room connections should be defined in a reusable data structure and ca
 
 ## 6. Game Setup
 
-1. One player hosts a LAN game.
-2. Four additional players join using the host's IP address.
-3. The host starts the match.
-4. The host randomly assigns player roles.
-5. Today's Special is privately distributed to human players.
-6. The host randomizes the turn order and privately assigns tasks.
-7. Each player reviews their private role and objective. Begin Round 1 when all five are ready.
+1. Players join a lobby using the connection instructions for their platform. Count registered participants, including a playing host. A dedicated server occupies no seat.
+2. Allow the lobby host to start at 3, 4 or 5 players. Reject starts outside this range and registrations above capacity on the server.
+3. On Start Game, lock the roster before dealing. Reject new joins throughout role reveal, gameplay and game over. Reopen registration when the lobby returns.
+4. Randomly assign exactly one employee and one yokai. Every remaining participant is a human customer. Distribute Today's Special privately to all humans.
+5. Shuffle the actual roster for turn order and privately assign tasks. Begin Round 1 when every member of this roster is ready.
+6. Preserve the existing interrupted-match recovery policy. On lobby return, clear all match state and allow departures and new joins. Recompute the roster, roles, readiness target and turn order for each rematch.
+
+Use the starting roster for seat indexing and round boundaries. Skip eliminated seats. Use living participants for turn eligibility, blackout submissions and voting. Never use maximum capacity as a substitute for the actual match size.
 
 ## 7. Store Readiness and Tasks
 
 Introduce a shared Store Readiness progress system.
 
 - Each human receives three randomly assigned tasks.
-- There are initially 12 required tasks across the four humans.
+- Set `required_tasks = 3 × (starting_player_count − 1)` at the deal. Keep this total fixed for the match, including after eliminations.
+- Calculate `readiness_percent = 100 × completed_real_tasks / required_tasks`. Check victory against the exact completed count, independent of display rounding.
 - Tasks are assigned to specific rooms.
 - Players must physically occupy the correct room to complete a task.
-- Customers cannot receive Staff Room tasks.
+- Only the employee can receive Staff Room tasks. Give each player three distinct initial rooms.
 - Each completed human task contributes toward Store Readiness.
 - Store Readiness is publicly visible.
 - Individual task assignments remain private.
 - Completed tasks cannot be repeated to generate additional progress.
-- The yokai receives a fake task list and can interact with the same minigames.
+- The yokai receives three fake tasks and can interact with the same minigames.
 - Yokai tasks do not contribute toward Store Readiness.
 - Do not publicly identify which player's task increased Store Readiness.
 
-Reaching 100% Store Readiness is an additional human victory condition.
+| Players | Employee | Human customers | Yokai | Required real tasks | Fake tasks |
+|---:|---:|---:|---:|---:|---:|
+| 3 | 1 | 1 | 1 | 6 | 3 |
+| 4 | 1 | 2 | 1 | 9 | 3 |
+| 5 | 1 | 3 | 1 | 12 | 3 |
+
+Update private progress immediately. Publish aggregate progress only at the start of Midnight Blackout, except for immediate 100% human victory. Never send intermediate totals to clients.
 
 Task quantities and difficulty should be configurable for future balancing.
 
@@ -276,7 +288,7 @@ The employee cannot be voted out because their human identity is public.
 
 A player is eliminated only if they receive a strict majority of all living players' votes.
 
-Use the following formula:
+Snapshot the living voter roster at the start of each vote, including the employee and yokai. Recalculate the threshold for that vote using the following formula:
 
 `required_votes = floor(living_player_count / 2) + 1`
 
@@ -365,7 +377,7 @@ Do not eliminate players or remove Store Readiness progress as punishment for ti
 
 Eliminated players remain connected as spectators.
 
-Eliminated humans should eventually be allowed to complete their remaining assigned tasks as ghosts.
+Eliminated humans keep their unfinished tasks and can complete them as ghosts.
 
 Ghost players:
 
@@ -381,7 +393,7 @@ Ghost task movement and completion must be handled separately from the living-pl
 
 Ghost task activity must not reveal private information or interfere with living-player movement.
 
-Until ghost tasks are implemented, unfinished tasks belonging to eliminated humans must be reassigned to surviving humans so that Store Readiness victory remains achievable.
+Preserve task IDs and completed work. Ghosts travel privately and use independent timers. Their completed real tasks count toward the original target.
 
 ## 16. Victory Conditions
 
@@ -419,7 +431,7 @@ Introduce Shift Event cards only after the core gameplay loop is functional.
 
 Possible events include:
 
-- Speed Checkout — answer within three seconds.
+- Speed Checkout — answer within five seconds (Milestone 10 timing).
 - Yes or No Only — restrict answers to yes or no.
 - One-Word Answers.
 - Rush Hour.
@@ -431,17 +443,22 @@ These events should introduce variety without exposing secret roles or preventin
 
 ## 18. Multiplayer Architecture
 
-Use Godot's built-in ENet multiplayer API.
+### Native fallback and browser deployment
 
-The initial prototype must support LAN multiplayer with one host and four clients.
+Keep the existing Godot 4.8 native ENet LAN path, including port 7000 and local test address `127.0.0.1`. A playing native host can accept 2–4 other players. Keep the native path available for development and fallback.
 
-- Default port: 7000.
-- Local testing address: 127.0.0.1.
-- Maximum connected players: 5, including the host.
-- No external servers or matchmaking services.
-- No paid dependencies or external AI APIs.
+For Web, prefer [WebSocketMultiplayerPeer](https://docs.godotengine.org/en/stable/classes/class_websocketmultiplayerpeer.html) through the existing MultiplayerAPI. Verify support with the installed Godot version and export templates in Milestone 12. Document any alternative supported transport and why it is necessary.
+
+- Browser builds are clients only. Never start an ENet or WebSocket listener in a browser. Run the authoritative Godot server natively or headlessly, separately from the static Web host.
+- Separate server authority from lobby controls. A designated player can request Start Game and Return to Lobby. The server checks permissions and owns all game state. A headless server receives no role, tasks, turn, ballot or Ready requirement.
+- Reuse gameplay validation and RPCs across transports. Keep server code independent of local player UI. Use one transport per session and explain which endpoint each client should use. Native ENet and WebSocket clients cannot directly share an ENet listener.
+- For HTTPS pages, connect to a reachable `wss://` URL with a trusted certificate matching the hostname. Terminate TLS on the native listener or an existing WebSocket-capable reverse proxy. Keep keys on the server. Localhost is only useful for a server on the same machine.
+- Use a [single-threaded Web export](https://docs.godotengine.org/en/stable/tutorials/export/exporting_for_web.html) with the Compatibility renderer. Test browser loading, input, WebGL 2 availability, WSS reachability and reconnect errors in the intended hosting environment.
+- Prefer built-in Godot features and existing infrastructure. Avoid paid services, unnecessary dependencies, third-party matchmaking and external AI APIs.
 
 ### Host Responsibilities
+
+Here, the host is the authoritative server. On a dedicated deployment, the player with lobby controls remains an ordinary client.
 
 The host maintains the authoritative game state, including:
 
@@ -546,9 +563,11 @@ The user interface should clearly communicate:
 - Synchronized countdown and final five-second warning
 - Shared Store Readiness and the local player's private tasks
 
+For Milestone 11, update the title screen, lobby instructions, Ready prompts, roster, turn list, remaining-player labels, task counters, voting thresholds, progress bars, meeting and victory screens. Show the 3–5 range and current occupancy in the lobby, then use the actual roster, living counts and match-specific task denominator. Explain when the host can start and when a match is locked. In Milestone 12, provide URL-based browser join instructions and keep native IP/port instructions for ENet.
+
 ## 21. Development Roadmap
 
-Update the development roadmap to the following:
+Milestones 1–10 are implemented. Preserve their gameplay and automated coverage as the player count and transport change.
 
 ### Milestone 1 — Main Menu and LAN Lobby
 Completed and manually tested.
@@ -589,33 +608,37 @@ Implemented. Core elimination and spectator functionality manually tested. Some 
 - Handle unfinished tasks after human elimination.
 
 ### Milestone 9 — Interactive Task Minigames
-Implemented with private ghost travel and independent puzzle timers. Task ownership stays with eliminated humans. Publish Store Readiness at blackout only, except for immediate 12/12 victory. Manual testing is deferred to final playtesting.
+Implemented with private ghost travel and independent puzzle timers. Task ownership stays with eliminated humans. Publish Store Readiness at blackout only, except for immediate 100% victory. Manual testing is deferred to final playtesting.
 - Implement room-specific minigames.
 - Improve task feedback.
 - Implement ghost task participation.
 
 ### Milestone 10 — Shift Events and Funny Penalties
+Implemented. Round 1 uses normal rules. From Round 2 draw Quiet Night, Speed Checkout, Yes or No Only, Security Camera (once per match, employee only), Yokai Brain Freeze (8 seconds for all living movement), or Unexpected Delivery (30 seconds for living tasks). No consecutive repeats. Ghost tasks keep their normal duration. Movement and response jokes are public, task jokes private. Visual testing and balance review are deferred to Milestone 14.
 - Implement randomized Shift Events.
 - Implement humorous timeout messages.
 - Balance gameplay duration and difficulty.
 
-### Milestone 11 — Artwork, Sound, and Animations
-- Improve the convenience store map.
-- Add cute pixel-art characters.
-- Add food and ghost tokens.
-- Add illustrated question cards.
-- Improve the interaction history interface.
-- Add supernatural elimination animations.
-- Add background music and sound effects.
-- Improve menus and victory screens.
+### Milestone 11 — Flexible 3–5 Player Support
+- Implement the roster, role, task, lobby and UI rules in Sections 3, 5–7, 12 and 20. Audit hardcoded player counts, role decks, turn arithmetic, Ready gates, completion checks, seat displays and tests.
+- Automate matches at every valid size, invalid starts, capacity and late-join rejection, disconnect recovery and rematches with a changed player count.
+- Preserve role and task privacy, all victory paths, host timers, mandatory questions, ghost tasks, minigames, shift events and batched readiness. Verify that three-player matches can end after a single human elimination.
 
-### Milestone 12 — Final Testing and Showcase
-- Complete multiplayer regression testing.
-- Test complete matches.
-- Balance timers, tasks, and victory conditions.
-- Verify LAN connectivity across separate computers.
-- Fix remaining bugs.
-- Prepare the recorded project showcase.
+### Milestone 12 — Browser Multiplayer Compatibility
+- Implement and verify the browser client and authoritative native or headless server described in Section 18. Retain native ENet regression coverage.
+- Provide a server launch method and document startup, required ports, WSS/TLS configuration, connection URL, lobby ownership and troubleshooting.
+- Create a single-threaded Compatibility Web export preset. Run automated integration checks with actual browser clients connecting to the server and completing gameplay through a synchronized ending. Exercise HTTPS/WSS, private data delivery, timeouts, disconnections and rematches.
+- Record browser versions, deployment context and evidence. A native simulation, successful export, loaded page or connected lobby alone does not establish browser multiplayer support.
+
+### Milestone 13 — Artwork, Sound and Animations
+- Improve the title screen, store map, characters, minigames, interface and visual identity within the remaining time.
+- Prefer browser-compatible assets, efficient loading and responsive controls. Reduce optional art, audio or animation scope before compromising browser support.
+
+### Milestone 14 — Final Playtesting, Publishing and Showcase
+- Run every automated suite. Manually play complete matches with 3, 4 and 5 players, including browser multiplayer and native LAN fallback. Verify both human and both yokai victory paths, privacy, timers, ghost play and rematches. Fix critical bugs and retest.
+- Export the final Web build. Prepare an [itch.io HTML5 ZIP](https://itch.io/docs/creators/html5) with `index.html` at the archive root and every required export file at its expected relative path.
+- Publish on itch.io, or use GitHub Pages as the accepted alternative. Verify the hosted build against the live authoritative server. Document server availability, launch steps and browser connection instructions.
+- Record the digital prototype running in a browser for IT265. Update the project README and course documentation with the playable URL, server requirements, tested configurations, known limitations and recording.
 
 ## 22. Development Requirements
 
@@ -631,6 +654,6 @@ Do not modify any other IT265 coursework.
 
 Do not implement multiple milestones simultaneously without approval.
 
-Perform regression testing after each milestone.
+Run automated regression tests after every implementation milestone. Defer manual playtesting to Milestone 14. Milestone 12 still requires actual browser integration testing. Never claim browser multiplayer works before real browser clients have connected and completed gameplay.
 
 Do not automatically commit or push changes.

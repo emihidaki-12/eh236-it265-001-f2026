@@ -127,5 +127,5 @@ func answer_if_needed(id: int) -> void:
 		var target: int = host.board.questions.eligible(host.board, id).front()
 		by_id[id].network.ask_question(target)
 		await create_timer(0.08).timeout
-		by_id[target].network.submit_answer("Soft")
+		by_id[target].network.submit_answer("Yes" if host.events.current == host.events.BINARY else "Soft")
 		await create_timer(0.08).timeout
